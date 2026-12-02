@@ -1,0 +1,15 @@
+# colcon output: recreated by `colcon build`
+ws/build/
+ws/install/
+ws/log/
+
+# Model weights: downloaded, see README.md
+ws/models/
+*.pth
+
+# Python and editors
+__pycache__/
+*.pyc
+.pytest_cache/
+*.swp
+.swp

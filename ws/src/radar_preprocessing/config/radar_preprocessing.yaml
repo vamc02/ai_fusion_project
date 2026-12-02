@@ -1,0 +1,78 @@
+# Radar preprocessing parameters. Defaults derived from the studentProject bags
+# (/PointCloudDetection, ~20 Hz, ~260 pts/frame, ego stationary). See README.md.
+radar_preprocessing:
+  ros__parameters:
+    input_topic: /PointCloudDetection
+    output_topic: /processed/radar
+    diagnostics_topic: /radar/diagnostics
+    diagnostics_period: 1.0          # [s] diagnostics publish + log period
+    input_qos:
+      reliable: false                # best effort subscribes to reliable and best-effort publishers
+      depth: 50                      # absorbs bursts (bag playback stalls); node is ~25x faster than input
+
+    # Input PointCloud2 field names. '' = not present (range/azimuth/elevation
+    # are then computed from x, y, z; no quality field disables the threshold).
+    # Quoted on purpose: YAML 1.1 parses a bare  y  as boolean true.
+    fields:
+      x: 'x'
+      y: 'y'
+      z: 'z'
+      velocity: 'v'                  # radial (Doppler) velocity [m/s]
+      range: 'r'
+      azimuth: 'azimuth'             # [rad]
+      elevation: 'elevation'         # [rad]
+      quality: 'RCS'                 # SNR or RCS; copied to output snr_or_rcs
+
+    # --- Stage 1: spatial crop (sensor frame, except z) ---
+    crop:
+      enabled: true
+      min_range: 1.0                 # [m]
+      max_range: 100.0               # [m]
+      min_azimuth_deg: -60.0         # sensor FOV is +-60 deg
+      max_azimuth_deg: 60.0
+      z:
+        enabled: false               # elevation is noisy at range (see README)
+        min: -3.0                    # [m] in transform.target_frame
+        max: 6.0
+
+    # --- Stage 2: quality filter ---
+    quality:
+      enabled: true
+      threshold:                     # keep quality >= a + b * ln(range)
+        enabled: true
+        a: -40.0
+        b: 5.0
+      existence_field: ''            # e.g. 'prob_exist'; '' = not used
+      min_existence: 0.0
+      state_field: ''                # e.g. 'invalid_state' / 'ambig_state'; '' = not used
+      valid_states: [0]
+      velocity_gate:
+        enabled: true
+        max_abs_velocity: 40.0       # [m/s]
+        apply_to: compensated        # raw | compensated
+
+    # --- Stage 3: Doppler ego-motion compensation ---
+    doppler:
+      enabled: true
+      ego_source: ransac             # ransac | odom
+      use_elevation: true            # include cos/sin(elevation) in line of sight
+      sign: 1.0                      # +1: static targets read v_r = -(u . v_sensor)
+      static_threshold: 0.25         # [m/s] |v_r_comp| below this => is_static
+      hold_time: 0.5                 # [s] reuse last good ego estimate this long
+      ransac:
+        iterations: 60
+        inlier_threshold: 0.1        # [m/s]
+        min_inlier_ratio: 0.3
+        min_points: 10
+        seed: 0
+      odom:
+        topic: /odom
+        max_age: 0.2                 # [s] max |radar stamp - odom stamp|
+        twist_frame: ''              # '' = Odometry.child_frame_id
+        ransac_crosscheck: true      # warn if RANSAC opposes odometry (sign check)
+
+    # --- Stage 4: frame transform ---
+    transform:
+      enabled: true
+      target_frame: velodyne
+      timeout: 0.05                  # [s] TF lookup timeout

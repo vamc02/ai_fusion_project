@@ -1,0 +1,22 @@
+pointpillars:
+  ros__parameters:
+    input_topic: /processed/lidar       # from lidar_preprocessing
+    detections_topic: /pointpillars/detections
+    markers_topic: /pointpillars/markers
+
+    openpcdet_root: /opt/OpenPCDet
+    # Relative to OpenPCDet's tools/ directory.
+    config_file: cfgs/kitti_models/pointpillar.yaml
+    checkpoint: /ws/models/pointpillar_7728.pth
+
+    # Measured ground is z = -1.55 to -1.6 m; KITTI's is about -1.73 m.
+    z_offset: -0.15
+    # About the 99th percentile of raw intensity in the studentProject bags. KITTI uses 0-1.
+    intensity_scale: 1300.0
+
+    # Chosen by eye on the studentProject bags, which have no labels. The real person often
+    # scores 0.2-0.3, and most spurious cars on the right-hand side score below 0.3.
+    score_threshold:
+      car: 0.3
+      person: 0.2
+

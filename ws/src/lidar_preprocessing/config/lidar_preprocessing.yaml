@@ -1,0 +1,24 @@
+lidar_preprocessing:
+  ros__parameters:
+    input_topic: /velodyne/points_raw
+    output_topic: /processed/lidar
+    log_period: 1.0                  # [s] how often to log rate, point counts and time
+
+    # Input PointCloud2 field names. Quoted on purpose: YAML 1.1 parses a bare  y  as true.
+    fields:
+      x: 'x'
+      y: 'y'
+      z: 'z'
+      intensity: 'intensity'
+      ring: 'ring'                   # beam number, only needed for method: ring
+
+    # method: none | voxel | ring
+    #   voxel: replace the points in each voxel_size cube (m) by their mean
+    #   ring:  keep every ring_step-th beam (128 -> 32 beams with 4)
+    # On the studentProject bags, ring 4 gave PointPillars the most person boxes on the
+    # walking path and the fewest stray boxes; voxel 0.2 came second (no labels, so judged
+    # by location).
+    downsample:
+      method: voxel
+      voxel_size: 0.2
+      ring_step: 4

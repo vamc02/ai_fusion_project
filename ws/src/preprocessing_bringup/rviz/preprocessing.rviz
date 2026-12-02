@@ -1,0 +1,90 @@
+Panels:
+  - Class: rviz_common/Displays
+    Name: Displays
+Visualization Manager:
+  Class: ""
+  Displays:
+    - Class: rviz_default_plugins/Grid
+      Enabled: true
+      Name: Grid (10 m)
+      Cell Size: 10
+      Plane: XY
+      Plane Cell Count: 30
+      Reference Frame: velodyne
+      Value: true
+    - Class: rviz_default_plugins/PointCloud2
+      Enabled: false
+      Name: Lidar raw
+      Topic:
+        Value: /velodyne/points_raw
+        Reliability Policy: Best Effort
+        Durability Policy: Volatile
+        History Policy: Keep Last
+        Depth: 1
+      Style: Points
+      Size (Pixels): 1
+      Color Transformer: FlatColor
+      Color: 150; 150; 150
+      Value: false
+    - Class: rviz_default_plugins/PointCloud2
+      Enabled: true
+      Name: Lidar processed
+      Topic:
+        Value: /processed/lidar
+        Reliability Policy: Best Effort
+        Durability Policy: Volatile
+        History Policy: Keep Last
+        Depth: 1
+      Style: Points
+      Size (Pixels): 3
+      Color Transformer: Intensity
+      Channel Name: intensity
+      Autocompute Intensity Bounds: true
+      Value: true
+    - Class: rviz_default_plugins/PointCloud2
+      Enabled: true
+      Name: Radar processed (color = v_r_comp)
+      Topic:
+        Value: /processed/radar
+        Reliability Policy: Reliable
+        Durability Policy: Volatile
+        History Policy: Keep Last
+        Depth: 5
+      Style: Spheres
+      Size (m): 0.5
+      Color Transformer: Intensity
+      Channel Name: v_r_comp
+      Autocompute Intensity Bounds: false
+      Min Intensity: -5
+      Max Intensity: 5
+      Use rainbow: true
+      Value: true
+    - Class: rviz_default_plugins/MarkerArray
+      Enabled: true
+      Name: PointPillars detections
+      Topic:
+        Value: /pointpillars/markers
+        Reliability Policy: Reliable
+        Durability Policy: Volatile
+        History Policy: Keep Last
+        Depth: 10
+      Value: true
+  Enabled: true
+  Global Options:
+    Background Color: 30; 30; 35
+    Fixed Frame: velodyne
+    Frame Rate: 30
+  Name: root
+  Value: true
+  Views:
+    Current:
+      Class: rviz_default_plugins/Orbit
+      Distance: 45
+      Focal Point:
+        X: 15
+        Y: 0
+        Z: 0
+      Pitch: 0.9
+      Yaw: 3.14
+      Target Frame: <Fixed Frame>
+      Value: Orbit (rviz)

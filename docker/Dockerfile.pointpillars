@@ -1,0 +1,44 @@
+# humble_image + OpenPCDet, so a ROS 2 node can import both rclpy and pcdet.
+# Build (from the repository root): docker build -f docker/Dockerfile.pointpillars -t humble_pointpillars docker
+FROM humble_image:latest
+
+# vision_msgs carries the output boxes; visualization_msgs carries the RViz markers.
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    ros-humble-vision-msgs \
+    ros-humble-visualization-msgs \
+    && rm -rf /var/lib/apt/lists/*
+
+# OpenPCDet's requirements.txt, minus torch/numpy/opencv, which the base image already
+# provides at pinned versions. gdown fetches the checkpoint from Google Drive.
+RUN python3 -m pip install --no-cache-dir \
+    "numpy==1.26.4" \
+    numba \
+    easydict \
+    scikit-image \
+    tensorboardX \
+    SharedArray \
+    gdown
+
+# Headers that torch's ATen/cuda/CUDAContextLight.h includes when compiling the CUDA ops.
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    libcusparse-dev-12-4 \
+    libcublas-dev-12-4 \
+    libcusolver-dev-12-4 \
+    && rm -rf /var/lib/apt/lists/*
+
+# Pinned so a rebuild gets the same code. `develop` compiles the CUDA ops in place.
+# No GPU is visible during docker build, so torch can't detect the architecture and it
+# must be named here: 8.6 is the RTX 3050 Ti (Ampere). Change it for a different GPU.
+ENV OPENPCDET_COMMIT=233f849829b6ac19afb8af8837a0246890908755
+RUN git clone https://github.com/open-mmlab/OpenPCDet.git /opt/OpenPCDet \
+    && cd /opt/OpenPCDet \
+    && git checkout ${OPENPCDET_COMMIT} \
+    && TORCH_CUDA_ARCH_LIST="8.6" python3 setup.py develop \
+    && chmod -R a+rX /opt/OpenPCDet
+
+# PointPillars voxelizes points with spconv's CPU voxel generator, so the CPU build is enough.
+RUN python3 -m pip install --no-cache-dir "spconv==2.3.8" "numpy==1.26.4"
+
+# pcdet.datasets imports its Argoverse 2 loader unconditionally, which needs the unused av2.
+RUN sed -i "/argo2_dataset import Argo2Dataset/d; /'Argo2Dataset': Argo2Dataset/d" \
+    /opt/OpenPCDet/pcdet/datasets/__init__.py

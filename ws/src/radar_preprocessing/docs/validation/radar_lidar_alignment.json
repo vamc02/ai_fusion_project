@@ -1,0 +1,98 @@
+[
+  {
+    "bag": "studentProject",
+    "radar_frames": 471,
+    "reflectors": 110,
+    "lidar_ground_z_m": -1.6000000000000156,
+    "mean_nn_recorded_tf_m": 0.9014649111127158,
+    "median_nn_recorded_tf_m": 0.4107229799653629,
+    "mean_nn_best_yaw_m": 0.847990699303368,
+    "best_yaw_correction_deg": 0.5999999999999766,
+    "best_yaw_ci95_deg": [
+      0.39999999999997726,
+      0.9999999999999751
+    ],
+    "mean_nn_random_azimuth_m": 1.6257563357873632,
+    "random_azimuth_p1_of_mean_m": 1.5096904487786091,
+    "injection_recovered_deg": {
+      "-3.0": 3.599999999999966,
+      "-1.0": 1.599999999999973,
+      "1.0": -0.4000000000000199,
+      "3.0": -2.400000000000013
+    },
+    "joint_best": {
+      "mean_nn_m": 0.8389524769015847,
+      "yaw_deg": 0.7999999999999758,
+      "dx_m": -2.220446049250313e-16,
+      "dy_m": -0.20000000000000018
+    },
+    "by_range": {
+      "0-30 m": {
+        "reflectors": 34,
+        "median_nn_recorded_m": 0.10320407400142223,
+        "median_nn_random_m": 1.16177304643112,
+        "best_yaw_deg": 0.39999999999997726
+      },
+      "30-60 m": {
+        "reflectors": 37,
+        "median_nn_recorded_m": 0.3988745798080104,
+        "median_nn_random_m": 2.0,
+        "best_yaw_deg": 0.49999999999997696
+      },
+      "60-100 m": {
+        "reflectors": 39,
+        "median_nn_recorded_m": 1.9421082496663753,
+        "median_nn_random_m": 2.0,
+        "best_yaw_deg": 2.199999999999971
+      }
+    }
+  },
+  {
+    "bag": "studentProject1",
+    "radar_frames": 327,
+    "reflectors": 113,
+    "lidar_ground_z_m": -1.6000000000000156,
+    "mean_nn_recorded_tf_m": 0.8493185906721158,
+    "median_nn_recorded_tf_m": 0.4549793179921336,
+    "mean_nn_best_yaw_m": 0.7660862358008048,
+    "best_yaw_correction_deg": 0.49999999999997696,
+    "best_yaw_ci95_deg": [
+      0.39999999999997726,
+      0.6999999999999762
+    ],
+    "mean_nn_random_azimuth_m": 1.6274176889664538,
+    "random_azimuth_p1_of_mean_m": 1.5032613511521957,
+    "injection_recovered_deg": {
+      "-3.0": 3.4999999999999662,
+      "-1.0": 1.4999999999999734,
+      "1.0": -0.5000000000000195,
+      "3.0": -2.500000000000013
+    },
+    "joint_best": {
+      "mean_nn_m": 0.7604699806086659,
+      "yaw_deg": 0.5999999999999766,
+      "dx_m": -0.20000000000000018,
+      "dy_m": -2.220446049250313e-16
+    },
+    "by_range": {
+      "0-30 m": {
+        "reflectors": 39,
+        "median_nn_recorded_m": 0.10830989481727968,
+        "median_nn_random_m": 1.3597951872171679,
+        "best_yaw_deg": 0.49999999999997696
+      },
+      "30-60 m": {
+        "reflectors": 36,
+        "median_nn_recorded_m": 0.42007423521893295,
+        "median_nn_random_m": 2.0,
+        "best_yaw_deg": 0.49999999999997696
+      },
+      "60-100 m": {
+        "reflectors": 38,
+        "median_nn_recorded_m": 1.4757866166441422,
+        "median_nn_random_m": 2.0,
+        "best_yaw_deg": 1.299999999999974
+      }
+    }
+  }
+]
