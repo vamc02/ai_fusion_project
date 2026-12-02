@@ -1,0 +1,32 @@
+preprocess:
+  ros__parameters:
+    # Camera topic in the bag. Check the name and type with `ros2 bag info <bag>`;
+    # set input_compressed: true if it is a sensor_msgs/CompressedImage.
+    input_topic: /camera/image_raw
+    input_compressed: false
+    output_topic: /processed/camera
+    imgsz: 640                  # YOLO11 input size; full frame, no crop, letterboxed
+
+yolo_detector:
+  ros__parameters:
+    input_topic: /processed/camera      # from preprocess
+    detections_topic: /yolo/detections
+    image_topic: /yolo/image
+    publish_annotated: true
+
+    # Downloaded automatically to this path on the first run if it is missing.
+    model_path: /ws/models/yolo11m.pt
+    device: ''                  # '' = first GPU if available, else CPU; or 'cpu', '0'
+    conf: 0.6                   # all 80 COCO classes are kept
+    imgsz: 640
+    orig_width: 1920            # original camera image, to map boxes back to its pixels
+    orig_height: 1200
+
+    # M-of-N temporal filter: keep a box only if the same class (IoU >= iou_match) is
+    # found in >= min_hits of window frames. Removes one-off false positives, e.g. a
+    # 'skateboard' at the pedestrian's feet and the ego hood detected as 'car'.
+    temporal_filter: centered   # centered (+0.4 s delay) | causal (no delay) | off
+    window: 9
+    min_hits: 5
+    iou_match: 0.3
+    flush_timeout: 1.0          # s without images -> publish the last held frames
