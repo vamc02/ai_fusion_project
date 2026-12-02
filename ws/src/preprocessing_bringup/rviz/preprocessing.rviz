@@ -69,6 +69,17 @@ Visualization Manager:
         History Policy: Keep Last
         Depth: 10
       Value: true
+    - Class: rviz_default_plugins/Image
+      Enabled: true
+      Name: YOLO detections
+      Topic:
+        Value: /yolo/image
+        Reliability Policy: Reliable
+        Durability Policy: Volatile
+        History Policy: Keep Last
+        Depth: 5
+      Normalize Range: false
+      Value: true
   Enabled: true
   Global Options:
     Background Color: 30; 30; 35

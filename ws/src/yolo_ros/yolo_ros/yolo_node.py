@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""yolo_detector: YOLO11m object detection on the camera (ROS 2 version of detect_yolo.py).
+"""yolo: YOLO11m object detection on the camera (ROS 2 version of detect_yolo.py).
 
 Runs pretrained YOLO11m (COCO, no training) on the letterboxed frames, keeps ALL
 80 COCO classes with confidence >= conf, maps the boxes back to ORIGINAL camera
@@ -7,7 +7,7 @@ pixels (1920x1200) and applies the M-of-N temporal consistency filter
 (removes flicker false positives, e.g. a 'skateboard' at a pedestrian's feet or
 the ego car's own hood detected as 'car').
 
-Subscribes  input_topic        sensor_msgs/Image 640x640 (default /processed/camera, from preprocess)
+Subscribes  input_topic        sensor_msgs/Image 640x640 (default /processed/camera, from camera_preprocessing)
 Publishes   detections_topic   vision_msgs/Detection2DArray (default /yolo/detections)
               header         = original camera header (stamp + frame_id)
               bbox.center    = box centre in ORIGINAL camera pixels
@@ -31,6 +31,7 @@ import time
 import cv2
 import numpy as np
 import rclpy
+from rclpy.clock import Clock, ClockType
 from rclpy.executors import ExternalShutdownException
 from rclpy.node import Node
 from rclpy.qos import HistoryPolicy, QoSProfile, ReliabilityPolicy
@@ -39,8 +40,9 @@ from ultralytics import YOLO
 from ultralytics.utils.plotting import colors
 from vision_msgs.msg import Detection2D, Detection2DArray, ObjectHypothesisWithPose
 
-from camera_perception.perception_utils import (TemporalFilter, bgr_to_imgmsg, imgmsg_to_bgr,
-                                                letterbox_params, letterbox_to_original)
+from camera_preprocessing.image_utils import (bgr_to_imgmsg, imgmsg_to_bgr, letterbox_params,
+                                              letterbox_to_original)
+from yolo_ros.temporal_filter import TemporalFilter
 
 
 def load_model(path, logger):
@@ -61,7 +63,7 @@ def load_model(path, logger):
 
 class YoloDetector(Node):
     def __init__(self):
-        super().__init__("yolo_detector")
+        super().__init__("yolo")
 
         def p(name, default):
             return self.declare_parameter(name, default).value
@@ -74,6 +76,9 @@ class YoloDetector(Node):
         self.conf = float(p("conf", 0.6))
         self.device = str(p("device", "")) or None   # '' = auto: first GPU if available, else CPU
         self.imgsz = int(p("imgsz", 640))
+        # The first prediction takes over 1 s on the GPU; do it now instead of on live frames.
+        self.model.predict(np.zeros((self.imgsz, self.imgsz, 3), np.uint8), imgsz=self.imgsz,
+                           conf=self.conf, device=self.device, verbose=False)
         self.orig_w, self.orig_h = int(p("orig_width", 1920)), int(p("orig_height", 1200))
         self.scale, _, (self.pad_l, self.pad_t, _, _) = letterbox_params(self.orig_w, self.orig_h,
                                                                          self.imgsz)
@@ -86,11 +91,14 @@ class YoloDetector(Node):
         self.pub_det = self.create_publisher(Detection2DArray, detections_topic, 10)
         self.pub_img = self.create_publisher(Image, image_topic, 10)
         # Depth 10 (not 1): the temporal filter needs consecutive frames, so short slow
-        # phases are buffered instead of skipped. Best effort matches any publisher.
+        # phases are buffered instead of skipped. Reliable for the same reason:
+        # camera_preprocessing publishes reliably, and best effort lost some images.
         qos = QoSProfile(history=HistoryPolicy.KEEP_LAST, depth=10,
-                         reliability=ReliabilityPolicy.BEST_EFFORT)
+                         reliability=ReliabilityPolicy.RELIABLE)
         self.create_subscription(Image, input_topic, self._on_image, qos)
-        self.create_timer(0.25, self._check_flush)
+        # Steady clock: with use_sim_time the ROS clock stops when the bag ends, which is
+        # exactly when the flush is needed.
+        self.create_timer(0.25, self._check_flush, clock=Clock(clock_type=ClockType.STEADY_TIME))
         self.last_rx = None
         self._frames, self._counts, self._times_ms = 0, {}, []
         self.get_logger().info(
@@ -103,7 +111,7 @@ class YoloDetector(Node):
         self.last_rx = time.monotonic()
         if msg.width != self.imgsz or msg.height != self.imgsz:
             self.get_logger().error(f"expected {self.imgsz}x{self.imgsz} input, got "
-                                    f"{msg.width}x{msg.height}; is the preprocess node running?",
+                                    f"{msg.width}x{msg.height}; is camera_preprocessing running?",
                                     throttle_duration_sec=5.0)
             return
         t0 = time.perf_counter()

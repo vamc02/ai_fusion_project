@@ -2,7 +2,7 @@ from glob import glob
 
 from setuptools import find_packages, setup
 
-package_name = "camera_perception"
+package_name = "yolo_ros"
 
 setup(
     name=package_name,
@@ -18,12 +18,12 @@ setup(
     zip_safe=True,
     maintainer="Madalina Lupacescu",
     maintainer_email="madalina.lupacescu@mail.ru",
-    description="Front-camera preprocessing and YOLO11m detection nodes",
+    description="YOLO11m 2D detection node",
     license="Apache-2.0",
+    extras_require={"test": ["pytest"]},
     entry_points={
         "console_scripts": [
-            "preprocess = camera_perception.preprocess_node:main",
-            "yolo_detector = camera_perception.yolo_detector_node:main",
+            "yolo_node = yolo_ros.yolo_node:main",
         ],
     },
 )

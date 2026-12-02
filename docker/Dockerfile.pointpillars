@@ -1,4 +1,5 @@
-# humble_image + OpenPCDet, so a ROS 2 node can import both rclpy and pcdet.
+# humble_image + the detectors: OpenPCDet (PointPillars) and Ultralytics (YOLO11), so ROS 2 nodes
+# can import rclpy, pcdet and ultralytics.
 # Build (from the repository root): docker build -f docker/Dockerfile.pointpillars -t humble_pointpillars docker
 FROM humble_image:latest
 
@@ -42,3 +43,10 @@ RUN python3 -m pip install --no-cache-dir "spconv==2.3.8" "numpy==1.26.4"
 # pcdet.datasets imports its Argoverse 2 loader unconditionally, which needs the unused av2.
 RUN sed -i "/argo2_dataset import Argo2Dataset/d; /'Argo2Dataset': Argo2Dataset/d" \
     /opt/OpenPCDet/pcdet/datasets/__init__.py
+
+# YOLO11m for yolo_ros. numpy stays at 1.26.4 (torch 2.4, open3d and OpenPCDet need 1.x), and
+# opencv-python is pinned to a release that still supports numpy 1.x; newer ones need numpy 2.
+RUN python3 -m pip install --no-cache-dir \
+    "ultralytics==8.4.205" \
+    "opencv-python==4.10.0.84" \
+    "numpy==1.26.4"

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""preprocess: letterbox camera frames to 640x640 for YOLO11 (ROS 2 version of preprocess_camera.py).
+"""camera_preprocessing: letterbox camera frames to 640x640 for YOLO11 (ROS 2 version of preprocess_camera.py).
 
 Takes every camera frame as it is (no crop, no undistortion - the frames are
 already rectified) and letterboxes it to imgsz x imgsz for YOLO11:
@@ -18,18 +18,18 @@ from rclpy.node import Node
 from rclpy.qos import HistoryPolicy, QoSProfile, ReliabilityPolicy
 from sensor_msgs.msg import CompressedImage, Image
 
-from camera_perception.perception_utils import (bgr_to_imgmsg, compressed_to_bgr, imgmsg_to_bgr,
-                                                letterbox)
+from camera_preprocessing.image_utils import (bgr_to_imgmsg, compressed_to_bgr, imgmsg_to_bgr,
+                                              letterbox)
 
 
-class Preprocess(Node):
+class CameraPreprocessor(Node):
     def __init__(self):
-        super().__init__("preprocess")
+        super().__init__("camera_preprocessing")
 
         def p(name, default):
             return self.declare_parameter(name, default).value
 
-        input_topic = p("input_topic", "/camera/image_raw")
+        input_topic = p("input_topic", "/blackfly_s/cam0/image_rectified")
         compressed = bool(p("input_compressed", False))
         output_topic = p("output_topic", "/processed/camera")
         self.imgsz = int(p("imgsz", 640))
@@ -55,7 +55,7 @@ class Preprocess(Node):
 
 def main(args=None):
     rclpy.init(args=args)
-    node = Preprocess()
+    node = CameraPreprocessor()
     try:
         rclpy.spin(node)
     except (KeyboardInterrupt, ExternalShutdownException):

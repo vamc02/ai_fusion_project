@@ -3,13 +3,14 @@
 <package format="3">
   <name>preprocessing_bringup</name>
   <version>0.1.0</version>
-  <description>One launch file that starts lidar and radar preprocessing. The RViz2
+  <description>One launch file that starts lidar, radar and camera preprocessing. The RViz2
     layout is installed for use with rviz2 -d.</description>
   <maintainer email="vamsiatkrishna@gmail.com">vamsi</maintainer>
   <license>Apache-2.0</license>
 
   <exec_depend>lidar_preprocessing</exec_depend>
   <exec_depend>radar_preprocessing</exec_depend>
+  <exec_depend>camera_preprocessing</exec_depend>
   <exec_depend>launch</exec_depend>
   <exec_depend>launch_ros</exec_depend>
 

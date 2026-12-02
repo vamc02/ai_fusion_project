@@ -1,0 +1,8 @@
+camera_preprocessing:
+  ros__parameters:
+    # Check the name and type with `ros2 bag info <bag>`; set input_compressed: true if it is
+    # a sensor_msgs/CompressedImage.
+    input_topic: /blackfly_s/cam0/image_rectified
+    input_compressed: false
+    output_topic: /processed/camera
+    imgsz: 640                  # YOLO11 input size; full frame, no crop, letterboxed
