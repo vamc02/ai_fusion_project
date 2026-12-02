@@ -1,0 +1,11 @@
+# humble_pointpillars + Ultralytics, so the camera_perception nodes can run YOLO11m.
+# Build (from the repository root): docker build -f docker/Dockerfile.yolo -t humble_yolo docker
+# vision_msgs is already installed in humble_pointpillars.
+FROM humble_pointpillars:latest
+
+# numpy stays pinned at the base image's 1.26.4 (torch 2.4, open3d and OpenPCDet need 1.x).
+# opencv-python is pinned to a release that still supports numpy 1.x; newer ones need numpy 2.
+RUN python3 -m pip install --no-cache-dir \
+    "ultralytics==8.4.205" \
+    "opencv-python==4.10.0.84" \
+    "numpy==1.26.4"
