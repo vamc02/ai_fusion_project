@@ -32,3 +32,16 @@ Set in `config/camera_preprocessing.yaml`:
 | `input_topic`, `output_topic` | `/blackfly_s/cam0/image_rectified`, `/processed/camera` | |
 | `input_compressed` | `false` | `true` for `sensor_msgs/CompressedImage` |
 | `imgsz` | `640` | Output width and height; must match `imgsz` in `yolo_ros` |
+
+## Calibration
+
+`config/camera_front_center_autoware_camera_calibration.yaml` holds the front camera's
+intrinsics (OpenCV format, 1920x1200). This node doesn't use it; it is there for fusion.
+
+- `/blackfly_s/cam0/image_rectified` is already undistorted: project with `CameraMat` only and
+  don't apply `DistCoeff`. Lidar points projected this way line up with the car, the pedestrian
+  and the buildings in both studentProject bags.
+- `CameraExtrinsicMat` is a placeholder (identity). Use the `velodyne -> cam0` transform from
+  `/tf_static`.
+- Lidar and lidar IMU headers count from sensor start-up, not Unix time like the camera and
+  radar. In both bags, Unix time is about lidar stamp + 1775644925.36 s.
