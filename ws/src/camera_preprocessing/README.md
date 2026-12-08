@@ -44,4 +44,4 @@ intrinsics (OpenCV format, 1920x1200). This node doesn't use it; it is there for
 - `CameraExtrinsicMat` is a placeholder (identity). Use the `velodyne -> cam0` transform from
   `/tf_static`.
 - Lidar and lidar IMU headers count from sensor start-up, not Unix time like the camera and
-  radar. In both bags, Unix time is about lidar stamp + 1775644925.36 s.
+  radar. `lidar_preprocessing` corrects this (`stamp_offset`).
