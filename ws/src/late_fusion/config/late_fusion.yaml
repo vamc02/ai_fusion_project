@@ -1,0 +1,19 @@
+late_fusion:
+  ros__parameters:
+    lidar_detections_topic: /pointpillars/detections
+    camera_detections_topic: /yolo/detections
+    points_topic: /processed/lidar      # to place objects only the camera found
+    detections_topic: /fusion/detections
+    markers_topic: /fusion/markers
+    # calibration_file is set by the launch file.
+
+    # [s] the camera image that shows the same moment as a lidar frame is stamped this much later.
+    # Measured on studentProject from a person walking left and right: 0.11 from the lidar
+    # points, 0.16 from the PointPillars boxes.
+    camera_delay: 0.12
+    max_time_diff: 0.06                 # [s] a camera frame further away than this is not used
+    max_wait: 1.5                       # [s] YOLO's centered filter publishes about 0.5 s late
+
+    min_iou: 0.3                        # overlap needed to pair a projected 3D box with a 2D box
+    lidar_only_factor: 0.5              # score factor if the camera should see it but doesn't
+    ground_z: -1.6                      # [m] ground height in the lidar frame

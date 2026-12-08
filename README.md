@@ -7,6 +7,8 @@ Each sensor is preprocessed by its own node, and detectors read the processed to
 /velodyne/points_raw --> lidar_preprocessing --> /processed/lidar --> pointpillars_ros --> /pointpillars/detections
 /PointCloudDetection --> radar_preprocessing --> /processed/radar --> (fusion, later)
 /blackfly_s/cam0/image_rectified --> camera_preprocessing --> /processed/camera --> yolo_ros --> /yolo/detections
+
+/pointpillars/detections + /yolo/detections --> late_fusion --> /fusion/detections
 ```
 
 ## Layout
@@ -18,6 +20,7 @@ docker/
 scripts/
   run_container.sh         start a container with the workspace, bags, GPU and X11
   attach.sh                open another shell in that container
+  tmux.sh                  the whole pipeline in one tmux window
 ws/src/
   lidar_preprocessing/     non-return removal, ring or voxel downsampling
   radar_preprocessing/     crop, quality filter, Doppler ego-compensation, TF
@@ -25,6 +28,7 @@ ws/src/
   preprocessing_bringup/   one launch file for all preprocessing nodes, RViz2 layout
   pointpillars_ros/        KITTI-pretrained PointPillars: car and person 3D boxes
   yolo_ros/                COCO-pretrained YOLO11m: 2D boxes on the camera, temporal filter
+  late_fusion/             pairs the 3D and 2D boxes into one list of cars and people
 ```
 
 Not in git: `ws/build`, `ws/install`, `ws/log` (made by colcon), `ws/models` (downloaded),
@@ -48,6 +52,18 @@ scripts/run_container.sh bash -c 'source /opt/ros/humble/setup.bash && colcon bu
 
 ## Run
 
+### With tmux
+
+```bash
+scripts/tmux.sh            # or: scripts/tmux.sh studentProject1
+scripts/tmux.sh stop       # close everything
+```
+
+This opens six panes with the commands already typed in. Click a pane and press Enter, in order
+from 1 to 6. Wait until PointPillars and YOLO have loaded (about 15 s) before starting the bag.
+
+### By hand
+
 Start a container, then open one more shell in it for each further step:
 
 ```bash
@@ -68,9 +84,10 @@ Then, one per shell:
 ros2 launch pointpillars_ros pointpillars.launch.py      # wait ~10 s for the model to load
 ros2 launch yolo_ros yolo.launch.py                      # wait for the model to load
 ros2 launch preprocessing_bringup preprocessing.launch.py
+ros2 launch late_fusion late_fusion.launch.py
 ros2 bag play /bags/studentProject --clock --topics /PointCloudDetection /tf_static \
   /velodyne/points_raw /blackfly_s/cam0/image_rectified
-rviz2 -d $(ros2 pkg prefix preprocessing_bringup)/share/preprocessing_bringup/rviz/preprocessing.rviz \
+rviz2 -d $(ros2 pkg prefix late_fusion)/share/late_fusion/rviz/late_fusion.rviz \
   --ros-args -p use_sim_time:=true
 ```
 
