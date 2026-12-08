@@ -1,0 +1,41 @@
+centerpoint:
+  ros__parameters:
+    input_topic: /processed/lidar       # from lidar_preprocessing
+    detections_topic: /centerpoint/detections
+    markers_topic: /centerpoint/markers
+
+    openpcdet_root: /opt/OpenPCDet
+    # Relative to OpenPCDet's tools/ directory. CenterPoint-PointPillar (0.2 m pillars),
+    # trained on nuScenes with 10 sweeps.
+    config_file: cfgs/nuscenes_models/cbgs_dyn_pp_centerpoint.yaml
+    checkpoint: /ws/models/cbgs_dyn_pp_centerpoint.pth
+
+    # The sensor has x forward (like KITTI); nuScenes has y forward and x to the right.
+    # Boxes are turned back before they are published.
+    rotate_z_deg: 90.0
+    # Measured ground is z = -1.55 to -1.6 m; nuScenes' is about -1.84 m.
+    z_offset: -0.24
+    # About the 99th percentile of raw intensity in the studentProject bags. nuScenes uses 0-255.
+    intensity_scale: 1300.0
+    # [m] points closer than this are dropped
+    min_range: 1.0
+
+    # Earlier clouds stacked under each cloud, with their time lag, as for nuScenes.
+    # The sensor must not move: there is no motion compensation (both bags are stationary).
+    sweeps:
+      count: 9                          # nuScenes models use 9 (10 frames in total)
+      max_age: 1.5                      # [s] older clouds are not used
+
+    # Minimum score to publish, per nuScenes class. 0.3 was used in the offline tests;
+    # the bags have no labels, so these are not tuned.
+    score_threshold:
+      car: 0.3
+      truck: 0.3
+      construction_vehicle: 0.3
+      bus: 0.3
+      trailer: 0.3
+      barrier: 0.3
+      motorcycle: 0.3
+      bicycle: 0.3
+      pedestrian: 0.3
+      traffic_cone: 0.3
