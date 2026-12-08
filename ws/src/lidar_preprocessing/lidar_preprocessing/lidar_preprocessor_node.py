@@ -1,11 +1,11 @@
 """Lidar preprocessing node.
 
 Subscribes to a lidar ``sensor_msgs/PointCloud2`` and publishes a cleaned, optionally
-downsampled cloud with fields ``x, y, z, intensity`` (float32) in the same frame, with the
-input header stamp. Steps:
+downsampled cloud with fields ``x, y, z, intensity`` (float32) in the same frame. Steps:
 
 1. remove non-returns (NaN, infinite, or exactly at the origin)
 2. optional downsampling: ``ring`` (keep every Nth beam) or ``voxel`` (mean per cube)
+3. optional constant shift of the header stamp, for a lidar whose clock is not Unix time
 
 Model-specific changes, such as height offsets or intensity scaling for a detector,
 are left to the detector node, so this output suits any consumer.
@@ -15,9 +15,11 @@ import time
 
 import numpy as np
 import rclpy
+from rclpy.duration import Duration
 from rclpy.executors import ExternalShutdownException
 from rclpy.node import Node
 from rclpy.qos import HistoryPolicy, QoSProfile, ReliabilityPolicy
+from rclpy.time import Time
 from sensor_msgs.msg import PointCloud2
 
 from lidar_preprocessing import pipeline as pl
@@ -41,6 +43,7 @@ class LidarPreprocessor(Node):
         self._voxel_size = p('downsample.voxel_size', 0.2)
         self._ring_step = p('downsample.ring_step', 4)
         self._log_period = p('log_period', 1.0)
+        self._stamp_offset = Duration(nanoseconds=round(p('stamp_offset', 0.0) * 1e9))
         if self._method not in pl.DOWNSAMPLE_METHODS:
             raise ValueError(f'downsample.method must be one of {pl.DOWNSAMPLE_METHODS}')
         if self._voxel_size <= 0 or self._ring_step < 1:
@@ -58,7 +61,8 @@ class LidarPreprocessor(Node):
         self._totals = np.zeros(3)
         detail = {'voxel': f' {self._voxel_size} m', 'ring': f' every {self._ring_step}'}
         self.get_logger().info(f'{input_topic} -> {output_topic} | downsample: '
-                               f'{self._method}{detail.get(self._method, "")}')
+                               f'{self._method}{detail.get(self._method, "")} | stamp offset: '
+                               f'{self._stamp_offset.nanoseconds / 1e9:.3f} s')
 
     def _on_cloud(self, msg):
         t0 = time.perf_counter()
@@ -83,6 +87,7 @@ class LidarPreprocessor(Node):
         out = np.empty(len(points), dtype=OUTPUT_DTYPE)
         for i, name in enumerate(OUTPUT_DTYPE.names):
             out[name] = points[:, i]
+        msg.header.stamp = (Time.from_msg(msg.header.stamp) + self._stamp_offset).to_msg()
         self._pub.publish(array_to_pointcloud2(out, msg.header))
 
         counts = (len(cloud), n_valid, len(out))
