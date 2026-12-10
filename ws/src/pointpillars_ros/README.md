@@ -13,14 +13,14 @@ This node only applies the changes specific to this model.
 
 ## Setup
 
-Run these once, from `~/code/ai_fusion_project`. The image adds OpenPCDet to `humble_image`.
+Run these once, from `~/code/ai_fusion_project`. The image includes OpenPCDet.
 
 ```bash
-docker build -f docker/Dockerfile.pointpillars -t humble_pointpillars docker
+docker build -f docker/Dockerfile_amd64 -t ai_fusion:amd64 docker
 
 # PointPillars checkpoint linked from OpenPCDet's model zoo
 mkdir -p ws/models
-docker run --rm -u $(id -u):$(id -g) -e HOME=/tmp -v $PWD/ws:/ws humble_pointpillars \
+docker run --rm -u $(id -u):$(id -g) -e HOME=/tmp -v $PWD/ws:/ws ai_fusion:amd64 \
   gdown 1wMxWTpU1qUoY3DsCH31WJmvJxcjFXKlm -O /ws/models/pointpillar_7728.pth
 ```
 
@@ -29,7 +29,7 @@ docker run --rm -u $(id -u):$(id -g) -e HOME=/tmp -v $PWD/ws:/ws humble_pointpil
 ```bash
 cd ~/code/ai_fusion_project/ws
 docker run --rm -it --gpus all -u $(id -u):$(id -g) -e HOME=/tmp \
-  -v $PWD:/ws -v ~/rosbags:/bags:ro -w /ws humble_pointpillars bash
+  -v $PWD:/ws -v ~/rosbags:/bags:ro -w /ws ai_fusion:amd64 bash
 
 # inside the container
 source /opt/ros/humble/setup.bash
@@ -45,7 +45,8 @@ ros2 bag play /bags/studentProject --clock --topics /PointCloudDetection /tf_sta
 RViz2 needs X: add `-e DISPLAY -v /tmp/.X11-unix:/tmp/.X11-unix` and run `xhost +local:`.
 
 Launch arguments: `params_file`, `use_sim_time` (default `true`, for the bag's clock), and
-`rviz` (default `false`). `preprocessing_bringup` also installs an RViz2 layout, see its README.
+`rviz` (default `false`; `rviz:=true` opens the project's layout,
+`ws/config/ai_fusion.rviz`).
 
 ## Output
 

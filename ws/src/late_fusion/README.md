@@ -30,8 +30,7 @@ Needs the preprocessing, PointPillars and YOLO launch files running:
 
 ```bash
 ros2 launch late_fusion late_fusion.launch.py
-rviz2 -d $(ros2 pkg prefix late_fusion)/share/late_fusion/rviz/late_fusion.rviz \
-  --ros-args -p use_sim_time:=true
+rviz2 -d config/ai_fusion.rviz --ros-args -p use_sim_time:=true    # from /ws
 ```
 
 The output is about 0.5 s behind the bag, because YOLO's `centered` filter needs 4 later frames.
