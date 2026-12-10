@@ -61,7 +61,7 @@ ros2 bag play /bags/studentProject --clock --topics /PointCloudDetection /tf_sta
 ```
 
 Launch arguments: `params_file`, `use_sim_time` (default `true`, for the bag's clock), and
-`rviz` (default `false`; `rviz:=true` opens a layout with the processed cloud and the boxes).
+`rviz` (default `false`; `rviz:=true` opens the project's layout, `ws/config/ai_fusion.rviz`).
 
 The model was tested offline on clouds downsampled with `method: ring`, `ring_step: 4`
 (128 → 32 beams, the beam count of the nuScenes sensor). `lidar_preprocessing` defaults to

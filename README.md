@@ -23,6 +23,8 @@ scripts/
   run_container.sh         start a container with the workspace, bags, GPU and X11
   attach.sh                open another shell in that container
   tmux.sh                  the whole pipeline in one tmux window
+ws/config/
+  ai_fusion.rviz           the RViz2 layout for every node (see preprocessing_bringup's README)
 ws/src/
   lidar_preprocessing/     non-return removal, ring or voxel downsampling
   radar_preprocessing/     crop, quality filter, Doppler ego-compensation, TF
@@ -101,6 +103,7 @@ ros2 bag play /bags/studentProject --clock --topics /PointCloudDetection /tf_sta
   /velodyne/points_raw /blackfly_s/cam0/image_rectified
 rviz2 -d $(ros2 pkg prefix late_fusion)/share/late_fusion/rviz/late_fusion.rviz \
   --ros-args -p use_sim_time:=true
+rviz2 -d config/ai_fusion.rviz --ros-args -p use_sim_time:=true
 ```
 
 Each package's README has its parameters and outputs.
