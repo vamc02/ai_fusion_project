@@ -45,7 +45,8 @@ ros2 bag play /bags/studentProject --clock --topics /PointCloudDetection /tf_sta
 RViz2 needs X: add `-e DISPLAY -v /tmp/.X11-unix:/tmp/.X11-unix` and run `xhost +local:`.
 
 Launch arguments: `params_file`, `use_sim_time` (default `true`, for the bag's clock), and
-`rviz` (default `false`). `preprocessing_bringup` also installs an RViz2 layout, see its README.
+`rviz` (default `false`; `rviz:=true` opens the project's layout,
+`ws/config/ai_fusion.rviz`).
 
 ## Output
 
