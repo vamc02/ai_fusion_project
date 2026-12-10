@@ -15,27 +15,29 @@ centerpoint:
     rotate_z_deg: 90.0
     # Measured ground is z = -1.55 to -1.6 m; nuScenes' is about -1.84 m.
     z_offset: -0.24
-    # About the 99th percentile of raw intensity in the studentProject bags. nuScenes uses 0-255.
-    intensity_scale: 1300.0
+    # Raw intensity that becomes 255. 6000 maps this sensor's values into the low range nuScenes
+    # points have: on the studentProject bags it found the parked car in 400/400 frames and the
+    # person in 292/294 (1300: 44 and 45), checked against YOLO. Not a calibration.
+    intensity_scale: 6000.0
     # [m] points closer than this are dropped
     min_range: 1.0
 
     # Earlier clouds stacked under each cloud, with their time lag, as for nuScenes.
     # The sensor must not move: there is no motion compensation (both bags are stationary).
     sweeps:
-      count: 9                          # nuScenes models use 9 (10 frames in total)
+      count: 4                          # 0.4 s at 10 Hz, close to nuScenes' 9 sweeps at 20 Hz
       max_age: 1.5                      # [s] older clouds are not used
 
-    # Minimum score to publish, per nuScenes class. 0.3 was used in the offline tests;
-    # the bags have no labels, so these are not tuned.
+    # Minimum score to publish, per nuScenes class. Classes not in the scene are set higher:
+    # their boxes scored about 0.3-0.4, and motorcycle boxes held a median of 1 lidar point.
     score_threshold:
       car: 0.3
       truck: 0.3
-      construction_vehicle: 0.3
+      construction_vehicle: 0.5
       bus: 0.3
-      trailer: 0.3
-      barrier: 0.3
-      motorcycle: 0.3
-      bicycle: 0.3
+      trailer: 0.5
+      barrier: 0.5
+      motorcycle: 0.6
+      bicycle: 0.6
       pedestrian: 0.3
-      traffic_cone: 0.3
+      traffic_cone: 0.5
