@@ -39,13 +39,13 @@ Notes from the data that shaped the defaults:
 
 ## Build
 
-ROS is not installed on the host; everything runs in the `humble_image` container
-(see `docker/Dockerfile` in the repository root).
+ROS is not installed on the host; everything runs in the `ai_fusion:amd64` container
+(see `docker/Dockerfile_amd64` in the repository root).
 
 ```bash
 cd ~/code/ai_fusion_project/ws
 docker run --rm -it -u $(id -u):$(id -g) -e HOME=/tmp \
-  -v $PWD:/ws -v ~/rosbags:/bags:ro -w /ws humble_image bash
+  -v $PWD:/ws -v ~/rosbags:/bags:ro -w /ws ai_fusion:amd64 bash
 
 # inside the container
 source /opt/ros/humble/setup.bash
