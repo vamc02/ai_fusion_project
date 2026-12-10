@@ -1,4 +1,5 @@
-"""Play a rosbag and run the radar preprocessing node (optionally with RViz2).
+"""Play a rosbag and run the radar preprocessing node (optionally with RViz2, using
+the workspace's config/ai_fusion.rviz).
 
 Example:
   ros2 launch radar_preprocessing radar_preprocessing.launch.py \
@@ -7,7 +8,7 @@ Example:
 
 import os
 
-from ament_index_python.packages import get_package_share_directory
+from ament_index_python.packages import get_package_prefix, get_package_share_directory
 from launch import LaunchDescription
 from launch.actions import DeclareLaunchArgument, ExecuteProcess, TimerAction
 from launch.conditions import IfCondition
@@ -17,6 +18,8 @@ from launch_ros.actions import Node
 
 def generate_launch_description():
     share = get_package_share_directory('radar_preprocessing')
+    # install/<package> is two levels below the workspace
+    ws = os.path.dirname(os.path.dirname(get_package_prefix('radar_preprocessing')))
     bag = LaunchConfiguration('bag')
     use_sim_time = LaunchConfiguration('use_sim_time')
 
@@ -37,6 +40,9 @@ def generate_launch_description():
                               default_value=os.path.join(share, 'config', 'radar_preprocessing.yaml')),
         DeclareLaunchArgument('use_sim_time', default_value='true'),
         DeclareLaunchArgument('rviz', default_value='false'),
+        # The project's one RViz2 layout
+        DeclareLaunchArgument('rviz_config',
+                              default_value=os.path.join(ws, 'config', 'ai_fusion.rviz')),
     ]
 
     node = Node(
@@ -60,7 +66,7 @@ def generate_launch_description():
 
     rviz = Node(
         package='rviz2', executable='rviz2', name='rviz2',
-        arguments=['-d', os.path.join(share, 'rviz', 'radar.rviz')],
+        arguments=['-d', LaunchConfiguration('rviz_config')],
         parameters=[{'use_sim_time': use_sim_time}],
         condition=IfCondition(LaunchConfiguration('rviz')),
     )

@@ -12,7 +12,7 @@ The input comes from `camera_preprocessing`, which letterboxes the frame to 640x
 
 ## Run
 
-Runs in the `humble_pointpillars` image. The YOLO11m weights are downloaded to
+Runs in the `ai_fusion:amd64` image. The YOLO11m weights are downloaded to
 `/ws/models/yolo11m.pt` on the first run.
 
 ```bash

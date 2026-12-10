@@ -3,7 +3,7 @@
 # the GPU, and X11 for RViz2. With no arguments it opens a shell; otherwise it runs them.
 #
 #   scripts/run_container.sh                     # interactive shell
-#   IMAGE=humble_image scripts/run_container.sh  # without OpenPCDet
+#   IMAGE=other_image scripts/run_container.sh   # a different image
 #   BAGS=/path/to/bags scripts/run_container.sh
 set -euo pipefail
 
@@ -13,7 +13,7 @@ if ! docker info >/dev/null 2>&1; then
 fi
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-IMAGE="${IMAGE:-humble_pointpillars}"
+IMAGE="${IMAGE:-ai_fusion:amd64}"
 BAGS="${BAGS:-$HOME/rosbags}"
 
 args=(--rm --gpus all -u "$(id -u):$(id -g)" -e HOME=/tmp

@@ -1,3 +1,5 @@
+# One RViz2 layout for the whole project. Displays whose node is not running stay empty
+# (RViz shows a warning next to them); tick or untick them in the Displays panel.
 Panels:
   - Class: rviz_common/Displays
     Name: Displays
@@ -12,6 +14,16 @@ Visualization Manager:
       Plane Cell Count: 30
       Reference Frame: velodyne
       Value: true
+    - Class: rviz_default_plugins/TF
+      Enabled: false
+      Name: TF (sensor frames)
+      Marker Scale: 2
+      Show Arrows: true
+      Show Axes: true
+      Show Names: true
+      Value: false
+
+    # --- Lidar ---------------------------------------------------------------------
     - Class: rviz_default_plugins/PointCloud2
       Enabled: false
       Name: Lidar raw
@@ -41,6 +53,27 @@ Visualization Manager:
       Channel Name: intensity
       Autocompute Intensity Bounds: true
       Value: true
+
+    # --- Radar ---------------------------------------------------------------------
+    - Class: rviz_default_plugins/PointCloud2
+      Enabled: false
+      Name: Radar raw (color = v)
+      Topic:
+        Value: /PointCloudDetection
+        Reliability Policy: Best Effort
+        Durability Policy: Volatile
+        History Policy: Keep Last
+        Depth: 5
+      Alpha: 0.35
+      Style: Squares
+      Size (m): 0.6
+      Color Transformer: Intensity
+      Channel Name: v
+      Autocompute Intensity Bounds: false
+      Min Intensity: -5
+      Max Intensity: 5
+      Use rainbow: true
+      Value: false
     - Class: rviz_default_plugins/PointCloud2
       Enabled: true
       Name: Radar processed (color = v_r_comp)
@@ -59,6 +92,28 @@ Visualization Manager:
       Max Intensity: 5
       Use rainbow: true
       Value: true
+
+    # --- Detections ----------------------------------------------------------------
+    - Class: rviz_default_plugins/MarkerArray
+      Enabled: true
+      Name: PointPillars detections
+      Topic:
+        Value: /pointpillars/markers
+        Reliability Policy: Reliable
+        Durability Policy: Volatile
+        History Policy: Keep Last
+        Depth: 10
+      Value: true
+    - Class: rviz_default_plugins/MarkerArray
+      Enabled: true
+      Name: CenterPoint detections
+      Topic:
+        Value: /centerpoint/markers
+        Reliability Policy: Reliable
+        Durability Policy: Volatile
+        History Policy: Keep Last
+        Depth: 10
+      Value: true
     - Class: rviz_default_plugins/MarkerArray
       Enabled: true
       Name: Fused detections
@@ -69,16 +124,8 @@ Visualization Manager:
         History Policy: Keep Last
         Depth: 10
       Value: true
-    - Class: rviz_default_plugins/MarkerArray
-      Enabled: false
-      Name: PointPillars detections
-      Topic:
-        Value: /pointpillars/markers
-        Reliability Policy: Reliable
-        Durability Policy: Volatile
-        History Policy: Keep Last
-        Depth: 10
-      Value: false
+
+    # --- Camera --------------------------------------------------------------------
     - Class: rviz_default_plugins/Image
       Enabled: true
       Name: YOLO detections

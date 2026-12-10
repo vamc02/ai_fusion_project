@@ -39,13 +39,13 @@ Notes from the data that shaped the defaults:
 
 ## Build
 
-ROS is not installed on the host; everything runs in the `humble_image` container
-(see `docker/Dockerfile` in the repository root).
+ROS is not installed on the host; everything runs in the `ai_fusion:amd64` container
+(see `docker/Dockerfile_amd64` in the repository root).
 
 ```bash
 cd ~/code/ai_fusion_project/ws
 docker run --rm -it -u $(id -u):$(id -g) -e HOME=/tmp \
-  -v $PWD:/ws -v ~/rosbags:/bags:ro -w /ws humble_image bash
+  -v $PWD:/ws -v ~/rosbags:/bags:ro -w /ws ai_fusion:amd64 bash
 
 # inside the container
 source /opt/ros/humble/setup.bash
@@ -73,9 +73,9 @@ Launch arguments: `bag` (rosbag2 dir, `''` = don't play), `rate`, `loop`, `topic
 node's subscriptions match the player's publishers before the first message),
 `params_file`, `use_sim_time` (default `true`, bag is played with `--clock`), `rviz`.
 
-The RViz config (`rviz/radar.rviz`, fixed frame `velodyne`, top-down) shows the lidar for
-context, the raw radar cloud coloured by `v`, and the filtered cloud coloured by
-`v_r_comp` (both on a fixed −5…+5 m/s rainbow scale).
+`rviz:=true` opens the project's RViz2 layout (`ws/config/ai_fusion.rviz`).
+The filtered radar is coloured by `v_r_comp`; tick "Radar raw" to see the raw cloud coloured
+by `v` (both on a fixed −5…+5 m/s rainbow scale).
 
 ## Output
 

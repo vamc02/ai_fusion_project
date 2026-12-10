@@ -14,7 +14,7 @@ fi
 
 SCRIPTS="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 SESSION=fusion
-export IMAGE="${IMAGE:-humble_pointpillars}"
+export IMAGE="${IMAGE:-ai_fusion:amd64}"
 export BAGS="${BAGS:-$HOME/rosbags}"
 
 open_session() {
@@ -57,7 +57,7 @@ COMMANDS=(
     "ros2 launch yolo_ros yolo.launch.py"
     "ros2 launch preprocessing_bringup preprocessing.launch.py"
     "ros2 launch late_fusion late_fusion.launch.py"
-    "rviz2 -d install/late_fusion/share/late_fusion/rviz/late_fusion.rviz --ros-args -p use_sim_time:=true"
+    "rviz2 -d config/ai_fusion.rviz --ros-args -p use_sim_time:=true"
     "ros2 bag play /bags/$BAG --clock --topics /PointCloudDetection /tf_static /velodyne/points_raw /blackfly_s/cam0/image_rectified"
 )
 

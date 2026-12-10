@@ -36,10 +36,12 @@ ros2 launch preprocessing_bringup preprocessing.launch.py
 ros2 bag play /bags/studentProject --clock \
   --topics /PointCloudDetection /tf_static /velodyne/points_raw \
   /blackfly_s/cam0/image_rectified
-rviz2 -d $(ros2 pkg prefix preprocessing_bringup)/share/preprocessing_bringup/rviz/preprocessing.rviz \
-  --ros-args -p use_sim_time:=true
+rviz2 -d config/ai_fusion.rviz --ros-args -p use_sim_time:=true    # from /ws
 ```
 
-`rviz/preprocessing.rviz` shows the raw lidar (off by default), the processed lidar, the
-processed radar coloured by compensated velocity, the PointPillars boxes, and the camera image
-with the YOLO boxes.
+`ws/config/ai_fusion.rviz` is the project's one RViz2 layout; `rviz:=true` in the PointPillars,
+CenterPoint and radar launch files opens it too. It shows the processed lidar, the processed radar coloured by
+compensated velocity, the PointPillars, CenterPoint and fused boxes, and the camera image with
+the YOLO boxes. The raw lidar, raw radar (coloured by `v`) and the sensor frames (TF) are off by
+default. Displays whose node is not running stay empty; tick or untick them in the Displays
+panel. The tools bar has Interact, Move Camera, Select, Focus Camera and Measure.
