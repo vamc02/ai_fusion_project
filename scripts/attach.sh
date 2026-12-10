@@ -3,14 +3,14 @@
 # topics with the first one.
 #
 #   scripts/attach.sh
-#   IMAGE=humble_image scripts/attach.sh
+#   IMAGE=other_image scripts/attach.sh
 set -euo pipefail
 
 if ! docker info >/dev/null 2>&1; then
     exec sg docker -c "$(printf '%q ' "$0" "$@")"
 fi
 
-IMAGE="${IMAGE:-humble_pointpillars}"
+IMAGE="${IMAGE:-ai_fusion:amd64}"
 CONTAINER="$(docker ps -q --filter "ancestor=$IMAGE" | head -1)"
 if [ -z "$CONTAINER" ]; then
     echo "No running $IMAGE container. Start one with scripts/run_container.sh" >&2

@@ -24,28 +24,26 @@ Both read `/processed/lidar`, run an OpenPCDet model and publish the same messag
 | Coverage | x 0 to 69 m, y ±39.68 m (front only) | ±51.2 m all around |
 | Classes | car, person | car, truck, construction_vehicle, bus, trailer, barrier, motorcycle, bicycle, person, traffic_cone |
 | Velocity | no | yes (velocity arrows in the markers) |
-| Image | `humble_pointpillars` | `humble_centerpoint` (adds torch-scatter) |
 
 `pedestrian` is published as `person`, the class_id pointpillars_ros and yolo_ros use.
 
 ## Setup
 
-Run these once, from `~/code/ai_fusion_project`, after building `humble_pointpillars`
-(see the top-level README).
+Run this once, from `~/code/ai_fusion_project`, after building the image
+(`docker/Dockerfile_amd64`, see the top-level README). It includes torch-scatter, which
+CenterPoint needs.
 
 ```bash
-docker build -f docker/Dockerfile.centerpoint -t humble_centerpoint docker
-
 # CenterPoint-PointPillar checkpoint linked from OpenPCDet's model zoo (nuScenes, non-commercial licence)
 mkdir -p ws/models
-IMAGE=humble_centerpoint scripts/run_container.sh \
+scripts/run_container.sh \
   gdown 1UvGm6mROMyJzeSRu7OD1leU_YWoAZG7v -O /ws/models/cbgs_dyn_pp_centerpoint.pth
 ```
 
 ## Build and run
 
 ```bash
-IMAGE=humble_centerpoint scripts/run_container.sh
+scripts/run_container.sh
 
 # inside the container
 source /opt/ros/humble/setup.bash
@@ -53,9 +51,7 @@ colcon build --symlink-install
 source install/setup.bash
 ros2 launch centerpoint_ros centerpoint.launch.py
 
-# then, each in another shell in the same container (IMAGE=humble_centerpoint scripts/attach.sh),
-# after the model loads. humble_centerpoint contains everything humble_pointpillars has, so
-# pointpillars_ros and yolo_ros can run in it too.
+# then, each in another shell in the same container (scripts/attach.sh), after the model loads
 ros2 launch preprocessing_bringup preprocessing.launch.py
 ros2 bag play /bags/studentProject --clock --topics /PointCloudDetection /tf_static /velodyne/points_raw
 ```
