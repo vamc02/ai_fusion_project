@@ -4,7 +4,7 @@ ROS 2 Humble node that detects 10 classes of objects, with their velocity, in a 
 with OpenPCDet's nuScenes-pretrained CenterPoint (CenterPoint-PointPillar, 0.2 m pillars).
 
 ```
-/processed/lidar --> turn 90°, z shift, intensity 0-255, stack 9 earlier clouds --> CenterPoint --> /centerpoint/detections
+/processed/lidar --> turn 90°, z shift, intensity 0-255, stack 4 earlier clouds --> CenterPoint --> /centerpoint/detections
                                                                                                 --> /centerpoint/markers
 ```
 
@@ -20,7 +20,7 @@ Both read `/processed/lidar`, run an OpenPCDet model and publish the same messag
 | Training data | KITTI (x forward) | nuScenes (y forward, x right): points are turned 90° and boxes turned back |
 | Height shift | −0.15 m (ground to KITTI's −1.73 m) | −0.24 m (ground to nuScenes' −1.84 m) |
 | Intensity | 0–1 | 0–255 whole numbers |
-| Clouds per detection | 1 | 10: the cloud plus the 9 before it, with a time-lag column |
+| Clouds per detection | 1 | 5: the cloud plus the 4 before it, with a time-lag column (nuScenes: 10 at 20 Hz) |
 | Coverage | x 0 to 69 m, y ±39.68 m (front only) | ±51.2 m all around |
 | Classes | car, person | car, truck, construction_vehicle, bus, trailer, barrier, motorcycle, bicycle, person, traffic_cone |
 | Velocity | no | yes (velocity arrows in the markers) |
@@ -85,9 +85,9 @@ Set in `config/centerpoint.yaml`:
 |---|---|---|
 | `rotate_z_deg` | `90.0` | Turn about z before inference, undone on the boxes: sensor x-forward → nuScenes y-forward |
 | `z_offset` | `-0.24` | Added to z before inference and removed from the boxes, to match nuScenes' ground height |
-| `intensity_scale` | `1300.0` | Raw intensity that becomes 255; larger values are clipped |
+| `intensity_scale` | `6000.0` | Raw intensity that becomes 255; larger values are clipped |
 | `min_range` | `1.0` | Points closer than this (m) are dropped |
-| `sweeps.count` | `9` | Earlier clouds stacked under each cloud (nuScenes models use 9) |
+| `sweeps.count` | `4` | Earlier clouds stacked under each cloud: 0.4 s at 10 Hz, close to nuScenes' 9 at 20 Hz |
 | `sweeps.max_age` | `1.5` | Clouds older than this (s) are not stacked |
 | `score_threshold.<class>` | `0.3` | Minimum score to publish, per nuScenes class; not tuned, as the bags have no labels |
 | `input_topic` | `/processed/lidar` | Preprocessed cloud with `x, y, z, intensity` |
@@ -114,6 +114,6 @@ dataset (checked on frame 100: 160,352 points, identical).
 - The sensor must not move: earlier clouds are stacked without motion compensation. Both
   bags are stationary; a moving recording needs odometry or TF to align the sweeps.
 - It was trained on a different lidar (nuScenes' 32 beams), so accuracy on this sensor is unknown.
-- The first 9 clouds after start (or after the bag loops) have fewer sweeps, so detections are weaker.
+- The first 4 clouds after start (or after the bag loops) have fewer sweeps, so detections are weaker.
 - Each frame is processed independently, so boxes can flicker.
 - The nuScenes dataset is licensed for non-commercial use, so check this before commercial use.
