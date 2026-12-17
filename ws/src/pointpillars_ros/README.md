@@ -54,7 +54,7 @@ Both topics use the input cloud's frame and header stamp.
 
 | Topic | Type | Contents |
 |---|---|---|
-| `/pointpillars/detections` | `vision_msgs/Detection3DArray` | Boxes with `class_id` of `car` or `person`, and a score |
+| `/pointpillars/detections` | `vision_msgs/Detection3DArray` | Boxes with `class_id` of `car`, `person` or `cyclist`, and a score |
 | `/pointpillars/markers` | `visualization_msgs/MarkerArray` | Boxes and labels for RViz |
 
 ## Parameters
@@ -65,7 +65,7 @@ Set in `config/pointpillars.yaml`:
 |---|---|---|
 | `z_offset` | `-0.15` | Added to z before inference and removed from the boxes, to match KITTI's ground height |
 | `intensity_scale` | `1300.0` | Raw intensity is divided by this and clipped to 0-1 |
-| `score_threshold.car`, `.person` | `0.3`, `0.2` | Minimum score to publish; chosen by eye, as the bags have no labels |
+| `score_threshold.car`, `.person`, `.cyclist` | `0.3`, `0.2`, `0.3` | Minimum score to publish; chosen by eye, as the bags have no labels |
 | `input_topic` | `/processed/lidar` | Preprocessed cloud with `x, y, z, intensity` |
 
 ## Limitations
