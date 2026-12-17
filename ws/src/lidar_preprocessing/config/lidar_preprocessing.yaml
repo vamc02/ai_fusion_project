@@ -4,6 +4,11 @@ lidar_preprocessing:
     output_topic: /processed/lidar
     log_period: 1.0                  # [s] how often to log rate, point counts and time
 
+    # [s] added to the header stamp. The lidar's clock counts from sensor start-up, while the
+    # camera and radar use Unix time. This value is for both studentProject bags and changes
+    # whenever the sensor restarts. Use 0.0 for a lidar that is already on Unix time (PTP).
+    stamp_offset: 1775644925.355
+
     # Input PointCloud2 field names. Quoted on purpose: YAML 1.1 parses a bare  y  as true.
     fields:
       x: 'x'
