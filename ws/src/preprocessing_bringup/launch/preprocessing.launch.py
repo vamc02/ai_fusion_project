@@ -4,13 +4,14 @@ Outputs /processed/lidar, /processed/radar and /processed/camera. Play the bag a
 
 Example:
   ros2 launch preprocessing_bringup preprocessing.launch.py
+  ros2 launch preprocessing_bringup preprocessing.launch.py lidar_stamp_offset:=0.0   # lidar on Unix time
 """
 
 import os
 
 from ament_index_python.packages import get_package_share_directory
 from launch import LaunchDescription
-from launch.actions import DeclareLaunchArgument
+from launch.actions import DeclareLaunchArgument, OpaqueFunction
 from launch.conditions import IfCondition
 from launch.substitutions import LaunchConfiguration
 from launch_ros.actions import Node
@@ -35,14 +36,23 @@ def generate_launch_description():
                               description='run camera preprocessing'),
         DeclareLaunchArgument('use_sim_time', default_value='true',
                               description="use /clock, e.g. from 'ros2 bag play --clock'"),
+        DeclareLaunchArgument('lidar_stamp_offset', default_value='',
+                              description="[s] overrides lidar_preprocessing's stamp_offset; "
+                                          "'' keeps the params file value. 0.0 for bags whose "
+                                          "lidar is already on Unix time (studentProject3, 4)"),
     ]
 
-    lidar = Node(
-        package='lidar_preprocessing', executable='lidar_preprocessor',
-        name='lidar_preprocessing', output='screen',
-        parameters=[LaunchConfiguration('lidar_params_file'), {'use_sim_time': use_sim_time}],
-        condition=IfCondition(LaunchConfiguration('lidar')),
-    )
+    def lidar(context):
+        params = [LaunchConfiguration('lidar_params_file'), {'use_sim_time': use_sim_time}]
+        offset = LaunchConfiguration('lidar_stamp_offset').perform(context)
+        if offset:
+            params.append({'stamp_offset': float(offset)})
+        return [Node(
+            package='lidar_preprocessing', executable='lidar_preprocessor',
+            name='lidar_preprocessing', output='screen', parameters=params,
+            condition=IfCondition(LaunchConfiguration('lidar')),
+        )]
+
     radar = Node(
         package='radar_preprocessing', executable='radar_preprocessor',
         name='radar_preprocessing', output='screen',
@@ -56,4 +66,4 @@ def generate_launch_description():
         condition=IfCondition(LaunchConfiguration('camera')),
     )
 
-    return LaunchDescription(args + [lidar, radar, camera])
+    return LaunchDescription(args + [OpaqueFunction(function=lidar), radar, camera])

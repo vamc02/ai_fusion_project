@@ -4,6 +4,7 @@
 #
 #   scripts/tmux.sh                  # start, or return to it if it is already open
 #   scripts/tmux.sh studentProject1  # with another bag
+#   STAMP_OFFSET=0 scripts/tmux.sh studentProject3   # bag whose lidar is already on Unix time
 #   scripts/tmux.sh stop             # close the panes and the container
 set -euo pipefail
 
@@ -16,6 +17,8 @@ SCRIPTS="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 SESSION=fusion
 export IMAGE="${IMAGE:-humble_pointpillars}"
 export BAGS="${BAGS:-$HOME/rosbags}"
+# Overrides lidar_preprocessing's stamp_offset when set (0 for studentProject3 and 4).
+STAMP_OFFSET="${STAMP_OFFSET:-}"
 
 open_session() {
     if [ -n "${TMUX:-}" ]; then
@@ -55,7 +58,7 @@ TITLES=("1 PointPillars" "2 YOLO" "3 preprocessing" "4 fusion" "5 RViz" "6 bag (
 COMMANDS=(
     "ros2 launch pointpillars_ros pointpillars.launch.py"
     "ros2 launch yolo_ros yolo.launch.py"
-    "ros2 launch preprocessing_bringup preprocessing.launch.py"
+    "ros2 launch preprocessing_bringup preprocessing.launch.py${STAMP_OFFSET:+ lidar_stamp_offset:=$STAMP_OFFSET}"
     "ros2 launch late_fusion late_fusion.launch.py"
     "rviz2 -d install/late_fusion/share/late_fusion/rviz/late_fusion.rviz --ros-args -p use_sim_time:=true"
     "ros2 bag play /bags/$BAG --clock --topics /PointCloudDetection /tf_static /velodyne/points_raw /blackfly_s/cam0/image_rectified"
