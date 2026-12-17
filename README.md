@@ -6,10 +6,10 @@ Each sensor is preprocessed by its own node, and detectors read the processed to
 ```
 /velodyne/points_raw --> lidar_preprocessing --> /processed/lidar --> pointpillars_ros --> /pointpillars/detections
                                                                   --> centerpoint_ros  --> /centerpoint/detections
-/PointCloudDetection --> radar_preprocessing --> /processed/radar --> (fusion, later)
+/PointCloudDetection --> radar_preprocessing --> /processed/radar --> late_fusion (velocity)
 /blackfly_s/cam0/image_rectified --> camera_preprocessing --> /processed/camera --> yolo_ros --> /yolo/detections
 
-/pointpillars/detections + /yolo/detections --> late_fusion --> /fusion/detections
+/pointpillars/detections + /yolo/detections + /processed/radar --> late_fusion --> /fusion/detections
 ```
 
 ## Layout
@@ -37,7 +37,7 @@ ws/src/
 >>>>>>> f19bcae (Publish PointPillars' Cyclist class as cyclist)
   centerpoint_ros/         nuScenes-pretrained CenterPoint: 10 classes of 3D boxes with velocity
   yolo_ros/                COCO-pretrained YOLO11m: 2D boxes on the camera, temporal filter
-  late_fusion/             pairs the 3D and 2D boxes into one list of cars and people
+  late_fusion/             pairs the 3D and 2D boxes into one list of objects, with radar velocity
 ```
 
 Not in git: `ws/build`, `ws/install`, `ws/log` (made by colcon), `ws/models` (downloaded),

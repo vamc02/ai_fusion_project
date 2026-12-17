@@ -30,14 +30,17 @@ EDGES = [(0, 1), (1, 3), (3, 2), (2, 0), (4, 5), (5, 7), (7, 6), (6, 4),
 
 @dataclass
 class Fused:
-    """One fused object. A sensor's score is None if it did not detect the object."""
+    """One fused object. A sensor's score is None if it did not detect the object.
+
+    ``velocity`` is None until radar.add_velocities, and stays None without radar points.
+    """
 
     box: np.ndarray
     class_id: str
     score: float
     lidar_score: Optional[float] = None
     camera_score: Optional[float] = None
-
+    velocity: Optional[object] = None         # radar.Velocity, set by radar.add_velocities
     @property
     def source(self):
         if self.lidar_score is None:
