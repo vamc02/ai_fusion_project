@@ -28,6 +28,7 @@ from radar_preprocessing.cloud_io import pointcloud2_to_array
 CLASSES = {
     'Car': ('car', (0.1, 0.6, 1.0)),
     'Pedestrian': ('person', (1.0, 0.3, 0.1)),
+    'Cyclist': ('cyclist', (1.0, 0.85, 0.1)),
 }
 
 
@@ -49,7 +50,8 @@ class PointPillarsNode(Node):
         self._z_offset = p('z_offset', -0.15)
         self._intensity_scale = p('intensity_scale', 1300.0)
         self._thresholds = {'Car': p('score_threshold.car', 0.3),
-                            'Pedestrian': p('score_threshold.person', 0.2)}
+                            'Pedestrian': p('score_threshold.person', 0.2),
+                            'Cyclist': p('score_threshold.cyclist', 0.3)}
         self._detector = PointPillarsDetector(
             p('openpcdet_root', '/opt/OpenPCDet'),
             p('config_file', 'cfgs/kitti_models/pointpillar.yaml'),

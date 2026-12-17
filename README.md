@@ -29,7 +29,7 @@ ws/src/
   radar_preprocessing/     crop, quality filter, Doppler ego-compensation, TF
   camera_preprocessing/    letterbox to 640x640 for YOLO
   preprocessing_bringup/   one launch file for all preprocessing nodes
-  pointpillars_ros/        KITTI-pretrained PointPillars: car and person 3D boxes
+  pointpillars_ros/        KITTI-pretrained PointPillars: car, person and cyclist 3D boxes
   centerpoint_ros/         nuScenes-pretrained CenterPoint: 10 classes of 3D boxes with velocity
   yolo_ros/                COCO-pretrained YOLO11m: 2D boxes on the camera, temporal filter
   late_fusion/             pairs the 3D and 2D boxes into one list of cars and people

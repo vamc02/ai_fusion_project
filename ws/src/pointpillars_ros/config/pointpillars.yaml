@@ -19,4 +19,8 @@ pointpillars:
     score_threshold:
       car: 0.3
       person: 0.2
+      # KITTI's Cyclist: a person riding a bicycle. On studentProject and studentProject1 no
+      # cyclist box scores above 0.35 (3 frames at >= 0.3, all at the same spot 45 m away);
+      # studentProject3 and 4 have one ahead at 20-24 m scoring up to 0.9.
+      cyclist: 0.3
 
