@@ -1,15 +1,18 @@
 # preprocessing_bringup
 
-One launch file for all sensor preprocessing. Each sensor has its own package and node, so
+One launch file for the sensor preprocessing. Each sensor has its own package and node, so
 they can be developed separately:
 
 ```
 /velodyne/points_raw  --> lidar_preprocessing --> /processed/lidar --> pointpillars_ros
 /PointCloudDetection  --> radar_preprocessing --> /processed/radar --> (fusion, later)
-/blackfly_s/cam0/image_rectified --> camera_preprocessing --> /processed/camera --> yolo_ros
+/blackfly_s/cam0/image_rectified ---------------------------------> yolo_ros
 ```
 
-The launch file only starts the three nodes. Play the bag and open RViz2 yourself.
+The camera has no preprocessing node: `yolo_ros` reads the full-resolution (1920x1200),
+already rectified bag image directly (no crop, no resize to 640, no undistortion).
+
+The launch file only starts the two nodes. Play the bag and open RViz2 yourself.
 
 ## Run
 
@@ -21,8 +24,8 @@ Launch arguments:
 
 | Argument | Default | Meaning |
 |---|---|---|
-| `lidar`, `radar`, `camera` | `true` | Turn any node off |
-| `lidar_params_file`, `radar_params_file`, `camera_params_file` | each package's `config/*.yaml` | Parameter files |
+| `lidar`, `radar` | `true` | Turn either node off |
+| `lidar_params_file`, `radar_params_file` | each package's `config/*.yaml` | Parameter files |
 | `use_sim_time` | `true` | Use `/clock`, so play bags with `ros2 bag play --clock`; set `false` for live sensors |
 
 ## Example session

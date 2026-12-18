@@ -6,15 +6,17 @@ Optional. Only needed when the camera data is available as extracted PNG files
 the bag's camera topic instead.
 
 Publishes
-  output_topic  sensor_msgs/Image       bgr8, 1920x1200, frame_id cam0 (default /camera/image_raw)
+  output_topic  sensor_msgs/Image       bgr8, 1920x1200, frame_id cam0
+                                        (default /blackfly_s/cam0/image_rectified, the bag's camera topic)
   info_topic    sensor_msgs/CameraInfo  K from the calibration file, ZERO distortion
                                         (the frames are already rectified)
 header.stamp = recv_stamp_ns from camera_timestamps.csv (epoch time). The lidar and
 radar recv_stamp_ns use the same clock, so this stamp is the one late fusion matches on.
 
 Parameters
-  data_dir     folder with camera/, camera_timestamps.csv and the calibration yaml (required)
-  calib_file   calibration yaml (relative to data_dir or absolute)
+  data_dir     folder with camera/ and camera_timestamps.csv (required)
+  calib_file   calibration yaml (absolute, or relative to data_dir); empty = the copy
+               installed with this package (config/camera_front_center_autoware_camera_calibration.yaml)
   rate         publish rate in Hz (10.0 = real camera rate)
   loop         restart from the first frame at the end
   frame_id     TF frame of the camera (cam0 in tf_static.yaml)
@@ -33,6 +35,9 @@ from std_msgs.msg import Header
 from camera_perception.perception_utils import bgr_to_imgmsg
 
 
+CALIB_NAME = "camera_front_center_autoware_camera_calibration.yaml"
+
+
 def stamp_from_ns(ns):
     return Time(sec=int(ns) // 1_000_000_000, nanosec=int(ns) % 1_000_000_000)
 
@@ -41,9 +46,9 @@ class CameraPlayer(Node):
     def __init__(self):
         super().__init__("camera_player")
         self.declare_parameter("data_dir", "")
-        self.declare_parameter("output_topic", "/camera/image_raw")
+        self.declare_parameter("output_topic", "/blackfly_s/cam0/image_rectified")
         self.declare_parameter("info_topic", "/camera/camera_info")
-        self.declare_parameter("calib_file", "camera_front_center_autoware_camera_calibration.yaml")
+        self.declare_parameter("calib_file", "")
         self.declare_parameter("rate", 10.0)
         self.declare_parameter("loop", False)
         self.declare_parameter("frame_id", "cam0")
@@ -53,7 +58,12 @@ class CameraPlayer(Node):
             raise RuntimeError("set the data_dir parameter to the folder with camera/ and camera_timestamps.csv")
         self.loop = self.get_parameter("loop").value
         self.frame_id = self.get_parameter("frame_id").value
-        calib = os.path.join(self.data_dir, os.path.expanduser(self.get_parameter("calib_file").value))
+        calib = os.path.expanduser(self.get_parameter("calib_file").value)
+        if calib:
+            calib = os.path.join(self.data_dir, calib)       # absolute paths stay as they are
+        else:
+            from ament_index_python.packages import get_package_share_directory
+            calib = os.path.join(get_package_share_directory("camera_perception"), "config", CALIB_NAME)
 
         with open(os.path.join(self.data_dir, "camera_timestamps.csv")) as f:
             self.frames = list(csv.DictReader(f))
