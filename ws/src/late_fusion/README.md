@@ -14,7 +14,8 @@ For every lidar frame:
 
 1. Find the camera frame showing the same moment.
 2. Project the 3D boxes into the image and pair them with 2D boxes of the same class, so that the
-   total overlap (IoU) is largest (Hungarian algorithm).
+   total overlap (IoU) is largest (Hungarian algorithm). Then pair the leftover people and cyclists
+   with each other (see Cyclists).
 3. Publish one box per object:
 
 | Found by | Marker | Position and size | Score |
@@ -26,6 +27,22 @@ For every lidar frame:
 4. Give each object a velocity from the radar points inside its box (see below).
 
 There is no tracking yet. Trucks and buses from YOLO count as `car`.
+
+## Cyclists
+
+PointPillars has a `cyclist` class (rider and bicycle in one box). YOLO's COCO classes don't, so
+`yolo_ros`' cyclist rule turns a person riding a bicycle into one `cyclist` box. The two pair like
+any other class. A bicycle without a rider is ignored.
+
+The sensors don't always agree on the class: if YOLO misses the half-hidden bicycle, the rider stays
+a `person`, and PointPillars sometimes calls a cyclist a pedestrian. So after the same-class pairs,
+the remaining person and cyclist boxes are paired with each other, and the result is a `cyclist`
+(whichever sensor saw the bicycle is believed). Without this, one cyclist would show up as two
+objects, a grey lidar box and a magenta camera box. A car is never paired with a person or cyclist.
+
+A cyclist only the camera saw gets PointPillars' cyclist size (1.76 x 0.6 x 1.73 m). It is turned
+across the line of sight if its 2D box is wider than 0.7 x its height (seen from the side). The
+centre offsets for cyclists (0.4 m, 0.3 m from the side) are guesses, not yet checked on a bag.
 
 ## Radar velocity
 
@@ -67,8 +84,8 @@ The output is about 0.5 s behind the bag, because YOLO's `centered` filter needs
 ## Output
 
 `/fusion/detections` (`vision_msgs/Detection3DArray`) in the lidar frame, with the lidar stamp
-(after `lidar_preprocessing` corrected it). In each detection, `results[0]` is the class (`car` or
-`person`) and the fused score. Then come the scores of the sensors that found it, with `class_id`
+(after `lidar_preprocessing` corrected it). In each detection, `results[0]` is the class (`car`,
+`person` or `cyclist`) and the fused score. Then come the scores of the sensors that found it, with `class_id`
 `lidar` and `camera`. If the radar measured a velocity, a last result has `class_id` `radar`.
 Its `pose.pose.position` is the velocity (vx, vy, 0) in m/s in the lidar frame
 (vision_msgs has no velocity field), and its score is the radar support:
