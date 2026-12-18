@@ -9,6 +9,7 @@ CAMERA = fu.Camera([[900, 0, 960], [0, 900, 600], [0, 0, 1]], (1920, 1200), ROTA
 PERSON = np.array([10.0, 0.0, -0.75, 0.6, 0.6, 1.7, 0.0])
 CAR = np.array([15.0, 4.0, -0.8, 4.2, 1.8, 1.6, 0.3])
 BEHIND = np.array([-10.0, 0.0, -0.8, 4.2, 1.8, 1.6, 0.0])
+CYCLIST = np.array([12.0, -1.0, -0.73, 1.76, 0.6, 1.73, np.pi / 2])   # crossing, seen from side
 
 
 def box_2d(box):
@@ -56,6 +57,54 @@ def test_different_classes_are_not_paired_and_other_coco_classes_are_ignored():
     camera = [(box_2d(PERSON), 'car', 0.9), (box_2d(PERSON), 'skateboard', 0.9)]
     out = fu.fuse([(PERSON, 'person', 0.4)], camera, None, CAMERA)
     assert [o.source for o in out] == ['lidar']
+
+
+def test_cyclists_from_both_sensors_are_paired():
+    out = fu.fuse([(CYCLIST, 'cyclist', 0.5)], [(box_2d(CYCLIST), 'cyclist', 0.7)], None, CAMERA)
+    assert [(o.source, o.class_id) for o in out] == [('both', 'cyclist')]
+    assert out[0].score == pytest.approx(0.85)
+
+
+@pytest.mark.parametrize('lidar_class, camera_class',
+                         [('cyclist', 'person'), ('person', 'cyclist')])
+def test_person_and_cyclist_are_paired_as_a_cyclist(lidar_class, camera_class):
+    out = fu.fuse([(CYCLIST, lidar_class, 0.5)], [(box_2d(CYCLIST), camera_class, 0.7)], None,
+                  CAMERA)
+    assert [(o.source, o.class_id) for o in out] == [('both', 'cyclist')]
+    np.testing.assert_allclose(out[0].box, CYCLIST)
+
+
+def test_same_class_pairs_come_before_person_cyclist_pairs():
+    # A person and a cyclist side by side: each camera box goes to the lidar box of its class.
+    person = PERSON + [0, 1.0, 0, 0, 0, 0, 0]
+    cyclist = CYCLIST + [-2.0, 1.0, 0, 0, 0, 0, 0]
+    camera = [(box_2d(cyclist), 'cyclist', 0.7), (box_2d(person), 'person', 0.7)]
+    out = fu.fuse([(person, 'person', 0.5), (cyclist, 'cyclist', 0.5)], camera, None, CAMERA)
+    assert [(o.source, o.class_id) for o in out] == [('both', 'person'), ('both', 'cyclist')]
+    # Without a person box from the camera, the lidar person stays alone and the cyclists pair.
+    out = fu.fuse([(person, 'person', 0.5), (cyclist, 'cyclist', 0.5)], camera[:1], None, CAMERA)
+    assert [(o.source, o.class_id) for o in out] == [('lidar', 'person'), ('both', 'cyclist')]
+
+
+def test_car_is_never_paired_with_a_person_or_cyclist():
+    out = fu.fuse([(CYCLIST, 'car', 0.5)], [(box_2d(CYCLIST), 'cyclist', 0.7)], None, CAMERA)
+    assert sorted(o.source for o in out) == ['lidar']
+
+
+def test_bicycle_without_rider_is_ignored():
+    out = fu.fuse([], [(box_2d(CYCLIST), 'bicycle', 0.9)], np.zeros((0, 3)), CAMERA)
+    assert out == []
+
+
+def test_camera_only_cyclist_seen_from_the_side():
+    rng = np.random.default_rng(1)
+    body = rng.uniform([11.9, -1.8, -1.5], [12.1, -0.2, 0.2], (80, 3))
+    out = fu.fuse([], [(box_2d(CYCLIST), 'cyclist', 0.8)], body, CAMERA)
+    assert [(o.source, o.class_id) for o in out] == [('camera', 'cyclist')]
+    box = out[0].box
+    np.testing.assert_allclose(box[:2], CYCLIST[:2], atol=0.4)
+    np.testing.assert_allclose(box[3:6], fu.DEFAULT_SIZES['cyclist'])
+    assert abs(np.cos(box[6])) < 0.2              # turned across the line of sight
 
 
 def test_match_is_one_to_one_and_best_overall():
