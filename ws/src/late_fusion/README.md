@@ -79,7 +79,8 @@ ros2 launch late_fusion late_fusion.launch.py
 rviz2 -d config/ai_fusion.rviz --ros-args -p use_sim_time:=true    # from /ws
 ```
 
-The output is about 0.5 s behind the bag, because YOLO's `centered` filter needs 4 later frames.
+Each lidar frame waits up to `max_wait` (0.5 s) for its camera frame, so the output is a little
+behind the bag: about YOLO's delay, which `yolo_ros` prints when it shuts down.
 
 ## Output
 
@@ -99,7 +100,7 @@ Set in `config/late_fusion.yaml`:
 |---|---|---|
 | `camera_delay` | `0.12` | Seconds between a lidar stamp and the stamp of the image showing the same moment |
 | `max_time_diff` | `0.06` | Camera frames further away than this are not used |
-| `max_wait` | `1.5` | Seconds to wait for the camera before publishing the lidar boxes unchanged |
+| `max_wait` | `0.5` | Seconds to wait for the camera before publishing the lidar boxes unchanged |
 | `min_iou` | `0.3` | Overlap needed to pair a 3D box with a 2D box |
 | `lidar_only_factor` | `0.5` | Score factor for lidar boxes the camera should see but doesn't |
 | `ground_z` | `-1.6` | Ground height in the lidar frame |

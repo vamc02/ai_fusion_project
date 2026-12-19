@@ -9,8 +9,9 @@ they can be developed separately:
 /blackfly_s/cam0/image_rectified ---------------------------------> yolo_ros
 ```
 
-The camera has no preprocessing node: `yolo_ros` reads the full-resolution (1920x1200),
-already rectified bag image directly (no crop, no resize to 640, no undistortion).
+The camera has no preprocessing node: `yolo_ros` reads the already rectified 1920x1200 bag image
+directly (no crop, no undistortion). YOLO shrinks it to 640 internally and returns the boxes in
+the original 1920x1200 pixels.
 
 The launch file only starts the two nodes. Play the bag and open RViz2 yourself.
 

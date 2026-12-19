@@ -1,22 +1,30 @@
 yolo:
   ros__parameters:
-    # Camera topic in the bag, used directly (no camera_preprocessing node any more).
+    # Camera topic in the bag, used directly (no camera preprocessing node).
     # Check the name and type with `ros2 bag info <bag>`; set input_compressed: true if it is
     # a sensor_msgs/CompressedImage.
     input_topic: /blackfly_s/cam0/image_rectified
     input_compressed: false
     input_reliable: false       # false = best effort (connects to any publisher); see yolo_node.py
+    queue_depth: 10             # images kept while YOLO is busy; 1 if YOLO is ALWAYS slower than the camera
     detections_topic: /yolo/detections
     image_topic: /yolo/image
-    publish_annotated: true     # full-resolution image with boxes; set false to save time
+    publish_annotated: true     # full-resolution image with boxes (RViz); set false to save time
 
-    # Downloaded automatically to this path on the first run if it is missing.
+    # .pt weights are downloaded to this path on the first run if missing. For TensorRT, export
+    # the .engine on the machine that runs the node (see README) and point model_path to it.
     model_path: /ws/models/yolo11m.pt
     device: ''                  # '' = first GPU if available, else CPU; or 'cpu', '0'
+    half: false                 # true = FP16 on an NVIDIA GPU (faster, confidences shift ~0.01); ignored on CPU
     conf: 0.6                   # all 80 COCO classes are kept
-    imgsz: 1920                 # full resolution: frames are NOT shrunk to 640
+    # YOLO input size [height, width]: the whole 1920x1200 frame is shrunk to 1/3 (640x400) and
+    # padded to 640x416 (no crop). A TensorRT .engine must be exported with the same size
+    # (imgsz=416,640). One number also works: 640 = same as [416, 640] for .pt weights,
+    # 1920 = full resolution, only needed for distant objects.
+    imgsz: [416, 640]
     orig_width: 1920            # original camera image size (boxes are in these pixels)
     orig_height: 1200
+    camera_rate: 10.0           # [Hz] only used to count skipped frames in the shutdown log
 
     # Rule-based 'cyclist' class (no training): person riding a bicycle -> one 'cyclist'
     # box (union of both), score = lower of the two confidences. Matches PointPillars' Cyclist.

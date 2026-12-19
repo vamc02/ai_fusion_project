@@ -22,7 +22,7 @@ Known limits (2D boxes only, no depth):
 With lidar in the fusion stage, the first case can be checked by comparing the depth of
 the person and the bicycle.
 
-No ROS, no YOLO import (same file as cyclist_rule/cyclist_rule.py in the offline project and camera_perception).
+No ROS, no YOLO import (same file as cyclist_rule/cyclist_rule.py in the offline project).
 """
 
 MIN_BIKE_COVERED = 0.3    # fraction of the bicycle box that must lie inside the person box
