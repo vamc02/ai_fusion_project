@@ -115,7 +115,7 @@ Set in `config/late_fusion.yaml`:
 | `radar.heading_classes` | `[car, cyclist]` | Classes whose box heading is trusted |
 | `radar.boost` | `0.0` | If > 0, objects with >= 2 moving radar points get `1 - (1 - score)(1 - boost)`. Off: it is not checked yet |
 
-Launch arguments: `params_file`, `calibration_file` (default: the one in `camera_preprocessing`)
+Launch arguments: `params_file`, `calibration_file` (default: the one in `yolo_ros`)
 and `use_sim_time`.
 
 ## Limits
