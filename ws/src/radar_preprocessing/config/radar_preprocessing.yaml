@@ -6,6 +6,7 @@ radar_preprocessing:
     output_topic: /processed/radar
     diagnostics_topic: /radar/diagnostics
     diagnostics_period: 1.0          # [s] diagnostics publish + log period
+    ego_velocity_topic: /radar/ego_velocity  # sensor velocity per frame (TwistStamped); '' = off
     input_qos:
       reliable: false                # best effort subscribes to reliable and best-effort publishers
       depth: 50                      # absorbs bursts (bag playback stalls); node is ~25x faster than input

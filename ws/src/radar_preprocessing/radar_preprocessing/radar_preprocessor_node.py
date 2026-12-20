@@ -18,6 +18,7 @@ import time
 import numpy as np
 import rclpy
 from diagnostic_msgs.msg import DiagnosticArray, DiagnosticStatus, KeyValue
+from geometry_msgs.msg import TwistStamped
 from nav_msgs.msg import Odometry
 from rclpy.duration import Duration
 from rclpy.executors import ExternalShutdownException
@@ -67,6 +68,8 @@ class RadarPreprocessor(Node):
 
         self._pub = self.create_publisher(PointCloud2, self._output_topic, 10)
         self._diag_pub = self.create_publisher(DiagnosticArray, self._diag_topic, 10)
+        self._ego_pub = (self.create_publisher(TwistStamped, self._ego_topic, 10)
+                         if self._ego_topic else None)
         input_qos = QoSProfile(
             history=HistoryPolicy.KEEP_LAST, depth=self._input_depth,
             reliability=ReliabilityPolicy.RELIABLE if self._input_reliable
@@ -92,6 +95,8 @@ class RadarPreprocessor(Node):
         self._output_topic = p('output_topic', '/processed/radar')
         self._diag_topic = p('diagnostics_topic', '/radar/diagnostics')
         self._diag_period = p('diagnostics_period', 1.0)
+        # Sensor velocity of every frame with a fresh ego estimate; '' = not published.
+        self._ego_topic = p('ego_velocity_topic', '/radar/ego_velocity')
         # Best effort matches both reliable and best-effort radar publishers.
         self._input_reliable = p('input_qos.reliable', False)
         self._input_depth = p('input_qos.depth', 50)
@@ -235,6 +240,8 @@ class RadarPreprocessor(Node):
         if self._doppler_enabled:
             los = pl.line_of_sight(az, el, self._use_elevation)
             v_sensor, inliers = self._estimate_ego(stamp, sensor_frame, v_r, los)
+            if self._ego_pub is not None and self._ego_status == 'ok':
+                self._publish_ego(msg.header.stamp, sensor_frame, v_sensor)
             if v_sensor is not None:
                 v_comp = pl.compensate_doppler(v_r, los, v_sensor, self._sign)
                 is_static = inliers if inliers is not None \
@@ -302,6 +309,13 @@ class RadarPreprocessor(Node):
             self._ego_status = 'invalid'
         self._ego_velocity = velocity if velocity is not None else np.full(3, np.nan)
         return velocity, inliers
+
+    def _publish_ego(self, stamp, sensor_frame, velocity):
+        """Publish the sensor's own velocity, in the sensor frame, with the cloud's stamp."""
+        out = TwistStamped()
+        out.header.stamp, out.header.frame_id = stamp, sensor_frame
+        out.twist.linear.x, out.twist.linear.y, out.twist.linear.z = (float(v) for v in velocity)
+        self._ego_pub.publish(out)
 
     def _odom_sensor_velocity(self, stamp, sensor_frame):
         """Sensor velocity from the latest odometry twist, or None if stale."""
