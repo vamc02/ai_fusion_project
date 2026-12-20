@@ -4,18 +4,17 @@ ROS 2 Humble node that runs COCO-pretrained YOLO11m on the front-camera image, a
 rule-based `cyclist` class, and publishes 2D boxes for the late-fusion pipeline.
 
 ```
-/blackfly_s/cam0/image_rectified --> 1. YOLO11m (416x640 input, 80 COCO classes)
+/blackfly_s/cam0/image_rectified --> 1. YOLO11m (full 1920x1216 input, FP16, 80 COCO classes)
    (1920x1200, from the bag)          2. cyclist rule (person riding a bicycle -> cyclist)
                                        3. confidence >= 0.6        --> /yolo/detections
                                        4. boxes in 1920x1200 pixels --> /yolo/image
 ```
 
 There is no camera preprocessing node: the whole bag image (not cropped, not undistorted
-because it is already rectified) goes to YOLO, which shrinks it internally to 1/3 (640x400) and
-pads it to 640x416 (`imgsz: [416, 640]`, height x width; YOLO needs multiples of 32). That is 35 %
-fewer pixels than a 640x640 square with the same detail, because only 16 rows are padding instead
-of 240. YOLO returns the boxes in the original 1920x1200 pixels, the pixels `late_fusion`
-projects the lidar boxes into.
+because it is already rectified) goes to YOLO at full resolution, only padded from 1200 to 1216
+rows (`imgsz: [1216, 1920]`, height x width; YOLO needs multiples of 32). YOLO runs in FP16
+(`half: true`) to keep up with the camera. YOLO returns the boxes in the original 1920x1200
+pixels, the pixels `late_fusion` projects the lidar boxes into.
 
 ## Run
 
@@ -43,20 +42,35 @@ Stop the node with Ctrl+C: it then prints a summary (see Shutdown log).
 Every frame is processed on its own (no filtering across frames) and published as soon as
 YOLO has run on it.
 
-## Why 640 and not full resolution
+## Why full resolution with FP16
 
 `late_fusion` pairs every lidar frame with the camera frame taken at the same moment, and
 accepts it only within +-0.06 s. With the camera at 10 Hz there is always one; if YOLO
 processes only every second frame, about half of the lidar frames get no camera information.
 So YOLO has to keep up with the camera's 10 Hz.
 
-Measured on studentProject4 (393 camera frames, 10 Hz) on a GPU:
+Full resolution is needed for the cyclist class: at 1/3 size, YOLO often misses the bicycle
+under a rider seen from behind (a thin dark strip), so the rider stays `person` and the fused
+object flickers between `person` and `cyclist`. Full resolution in FP32 finds the bicycle but is
+too slow; FP16 (`half: true`) makes it fast enough.
 
-| | imgsz 640 | imgsz 1920 |
-|---|---|---|
-| frames processed | 360 / 393 | 192 / 393 |
-| mean rate | 9.1 Hz | 4.9 Hz |
-| longest gap between results | 0.5 s | 2.3 s |
+Measured on studentProject4 (393 camera frames, 10 Hz, one cyclist ahead at 3-20 m) on an RTX
+3050 Ti laptop GPU (4 GB), with the whole pipeline running (`queue_depth: 1`; `late_fusion`
+`max_wait: 1.5` in these runs):
+
+| | [416, 640] FP32 | 1920 FP32 | **1920 FP16** |
+|---|---|---|---|
+| YOLO time per frame | not measured | 177 ms | 77 ms |
+| frames processed | 353 / 393 | 186 / 393 | 346 / 393 |
+| rate after warm-up | 9.6 Hz | 5.2 Hz | 9.7 Hz |
+| fused cyclist labelled `cyclist` | 60 % | 82 % | 92 % |
+| `person` <-> `cyclist` switches | 80 | 76 | 32 |
+
+FP16 finds the same objects per frame as FP32 (about 0.77 cyclists and 2.7 cars per frame in
+both). The remaining switches come from a stretch where YOLO misses the bicycle even at full
+resolution; tracking with class voting would hide them. On a slower GPU (e.g. a Jetson), measure
+again: if it cannot keep up, use a TensorRT engine (see Speed options) or go back to
+`imgsz: [416, 640]` with `bike_conf` lowered.
 
 Full resolution mainly helps with small, distant objects. Measured on the studentProject data
 (conf 0.6, CPU):
@@ -69,9 +83,8 @@ Full resolution mainly helps with small, distant objects. Measured on the studen
 | false `skateboard` | 8 | 2 (ignored by `late_fusion` anyway) |
 | time per frame on CPU | ~0.17 s | ~1.5 s |
 
-The test scenes show a few nearby objects (a car, two pedestrians, a bicycle), and distant
-objects are not needed, so 640 is used. `imgsz: 1920` still works if they are ever needed,
-but then needs a fast GPU (see Speed options).
+Full resolution also finds these distant objects; `late_fusion` gets lidar boxes for them only
+within PointPillars' range.
 
 ## Cyclist class (rule-based, no training)
 
@@ -91,8 +104,8 @@ Tested on 91 frames with cyclists (2048x1024, at imgsz 2048, not yet at 640): 16
 77 frames, visually mostly correct; people walking beside a bike and parked bikes are not merged. Known limits: the rule
 only sees 2D boxes, so an e-scooter that YOLO calls `bicycle` gives a false cyclist, a
 pedestrian right behind a parked bike can look like a rider, and a rider whose bike YOLO misses
-stays `person`. At imgsz 640 a half-hidden bicycle is harder to see; if riders often stay
-`person`, lower `bike_conf` (e.g. to 0.3). `late_fusion` also turns a lidar cyclist paired with a
+stays `person`. At a smaller `imgsz` a half-hidden bicycle is much harder to see (see Why full
+resolution); if riders often stay `person`, lower `bike_conf` (e.g. to 0.3). `late_fusion` also turns a lidar cyclist paired with a
 camera `person` into a cyclist.
 
 For late fusion, map the camera classes to the PointPillars (KITTI) classes by name:
@@ -130,9 +143,9 @@ Set in `config/yolo.yaml`. The most important ones:
 | `input_reliable` | `false` | `false` = best effort (connects to any publisher, can drop frames); `true` = reliable (only with a reliable publisher; check with `ros2 topic info -v`) |
 | `device` | `''` | auto: first GPU if available, else CPU. Or `cpu`, `0` |
 | `conf` | `0.6` | confidence threshold |
-| `imgsz` | `[416, 640]` | YOLO input size, [height, width] or one number (long side). Boxes are always in original pixels. Must match a TensorRT `.engine`. `1920` = full resolution |
-| `half` | `false` | `true` = FP16 on an NVIDIA GPU: faster, confidences shift by about 0.01. Ignored on CPU |
-| `queue_depth` | `10` | images kept while YOLO is busy (see Speed options) |
+| `imgsz` | `[1216, 1920]` | YOLO input size, [height, width] or one number (long side). Boxes are always in original pixels. Must match a TensorRT `.engine`. `[416, 640]` = 1/3 size, about 2x faster |
+| `half` | `true` | FP16 on an NVIDIA GPU: 2.3x faster at full resolution, confidences shift by about 0.01. Ignored on CPU |
+| `queue_depth` | `1` | images kept while YOLO is busy; `1` = always the newest frame (see Speed options) |
 | `publish_annotated` | `true` | publish `/yolo/image` (shown in RViz; set `false` to save time) |
 | `camera_rate` | `10.0` | camera rate in Hz, only used to count skipped frames in the shutdown log |
 | `cyclist_rule` | `true` | merge riding person + bicycle into `cyclist` |
@@ -169,25 +182,25 @@ Try them in this order, and compare the shutdown logs:
 
 1. `publish_annotated: false`, if `draw+publish` is large. `/yolo/detections` is all that
    `late_fusion` needs; `/yolo/image` is only for looking at.
-2. `half: true` on an NVIDIA GPU, if `yolo` is large. Check afterwards that the same objects are
-   still found (confidences change by about 0.01, so a box right at 0.6 can flip).
+2. `half: true` (on by default) on an NVIDIA GPU, if `yolo` is large. Check that the same
+   objects are still found (confidences change by about 0.01, so a box right at 0.6 can flip).
 3. A TensorRT model (planned for the Jetson): build it once ON the machine that runs the node
    (an engine built on another GPU or TensorRT version does not run), with the same size as
    `imgsz`:
 
    ```bash
-   yolo export model=/ws/models/yolo11m.pt format=engine half=True imgsz=416,640
+   yolo export model=/ws/models/yolo11m.pt format=engine half=True imgsz=1216,1920
    ```
 
-   Then set `model_path` to the `.engine` file and keep `imgsz: [416, 640]`. A TensorRT model has
+   Then set `model_path` to the `.engine` file and keep `imgsz: [1216, 1920]`. A TensorRT model has
    a fixed input size, so a different `imgsz` makes it fail. No code change is needed. Until the
    `.engine` exists, keep `model_path` on the `.pt` file: only `.pt` weights can be downloaded.
 
 `queue_depth` does not make YOLO faster. It decides what happens when YOLO is slower than the
 camera: with `10` a short slow moment is buffered and caught up, and `late_fusion` still gets
-those frames. If YOLO is slower than the camera all the time (e.g. at `imgsz: 1920` on a weak GPU),
-the buffer stays full and every result is about 10 frames late; then `1` keeps each result fresh
-and skips old frames instead.
+those frames. If YOLO is slower than the camera all the time (e.g. at full resolution without
+FP16), the buffer stays full and every result is about 10 frames late, later than `late_fusion`
+waits. So `1` is used: each result stays fresh, and frames YOLO has no time for are skipped.
 
 ## Tests
 

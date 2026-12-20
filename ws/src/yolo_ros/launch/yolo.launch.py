@@ -1,4 +1,5 @@
-"""Run YOLO11m (+ rule-based cyclist class) on the camera image (imgsz 640, boxes in original pixels).
+"""Run YOLO11m (+ rule-based cyclist class) on the camera image (full resolution, FP16;
+boxes in original pixels).
 
 Reads /blackfly_s/cam0/image_rectified directly from the bag, outputs /yolo/detections and
 /yolo/image. Start this before playing the bag, so the model is loaded.
