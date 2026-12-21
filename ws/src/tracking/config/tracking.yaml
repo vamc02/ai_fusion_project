@@ -1,0 +1,48 @@
+tracking:
+  ros__parameters:
+    detections_topic: /fusion/detections
+    tracks_topic: /tracking/tracks
+    markers_topic: /tracking/markers
+    world_frame: odom                 # fixed frame the tracks live in; starts at the first frame
+    output_frame: lidar               # lidar (frame of the fused boxes) | world
+    publish_tf: true                  # broadcast world_frame -> lidar frame (RViz fixed frame)
+    radar_frame: radar                # TF frame of the radar (ego velocity, line of sight)
+
+    # Own motion of the vehicle, removed before tracking.
+    ego:
+      source: radar_imu               # radar_imu | twist | none (= standing still)
+      radar_topic: /radar/ego_velocity  # from radar_preprocessing: speed (radar_imu)
+      imu_topic: /velodyne/imu        # gyroscope z: yaw rate (radar_imu)
+      twist_topic: /sd_current_twist  # vehicle odometry, only in some bags (twist)
+      # [s] velocity messages are stamped this much after the moment they show (radar
+      # receive time, as in late_fusion's radar.delay; the odometry matches the radar)
+      delay: 0.12
+      stationary_speed: 0.05          # [m/s] below this the gyro offset is learned
+      bias_time_constant: 60.0        # [s] gyro offset = mean over all standstill, up to this long
+      gyro_bias: 0.0                  # [rad/s] starting value of the gyro offset
+
+    tracker:
+      position_std:                   # [m] box centre noise per fusion source
+        both: 0.25
+        lidar: 0.3
+        camera: 0.6                   # camera-only boxes are placed from the lidar points
+      radial_std: 0.3                 # [m/s] radar speed along the line of sight
+      accel_std:                      # [m/s^2] how hard each class can speed up or turn
+        car: 2.0
+        cyclist: 1.5
+        person: 1.0
+      init_speed_std:                 # [m/s] speed uncertainty of a new track
+        car: 5.0
+        cyclist: 4.0
+        person: 2.0
+      gate: 9.21                      # Mahalanobis^2 match gate (chi^2, 2 dof, 99 %)
+      min_hits: 2                     # matches before a track is shown
+      tentative_max_misses: 1         # a not yet shown track is dropped after this many misses
+      max_coast: 0.5                  # [s] a shown track is kept this long without a match
+      new_track_min_distance: 1.0     # [m] a box this close to a track starts no new track
+      merge_distance: 0.5             # [m] two shown tracks this close are merged
+      vote_half_life: 1.0             # [s] class votes halve in this time
+      switch_ratio: 1.5               # the class changes only when another has 1.5x the votes
+      smoothing: 0.3                  # weight of a new box for height, size and heading
+      heading_min_speed: 1.0          # [m/s] faster tracks take their heading from velocity
+      trail_length: 30                # positions drawn behind each track (3 s at 10 Hz)

@@ -127,10 +127,10 @@ v_r_comp = v_r + sign * (u · v_s)          # = v_r + (v_x cos az + v_y sin az) 
 * If no estimate is available the last good one is reused for `hold_time`; after that
   `v_r_comp` is NaN, `is_static` is 0 and diagnostics report `ego_status: invalid`.
 
-**Caveat:** the bags are stationary, so the Doppler sign convention of this radar
-(`sign`), and `odom` mode, could only be verified with synthetic data (unit tests). RANSAC
-mode is self-consistent regardless of `sign`; check `sign` once a moving bag with
-odometry is available (the cross-check warning will tell you).
+**Checked on a driving bag (studentProject4):** the RANSAC estimate (`/radar/ego_velocity`)
+points forward and matches the vehicle odometry (`/sd_current_twist`) to 0.04 m/s rms
+(+0.016 m/s mean, 0.004 m/s at standstill, no time offset), so `sign: 1.0` is right. `odom`
+mode is still only tested with synthetic data (unit tests).
 
 ## Parameters
 
