@@ -9,6 +9,7 @@ broadcasts the TF world -> lidar, so RViz can use the world frame as fixed frame
 import numpy as np
 import rclpy
 from geometry_msgs.msg import Point, TransformStamped, TwistStamped
+from nav_msgs.msg import Odometry
 from rclpy.executors import ExternalShutdownException
 from rclpy.node import Node
 from rclpy.time import Time
@@ -22,7 +23,8 @@ from visualization_msgs.msg import Marker, MarkerArray
 from tracking.ego import EgoMotion, rotate, to_lidar, to_world
 from tracking.tracker import Detection, Params, Tracker, wrap
 
-EGO_SOURCES = ('radar_imu', 'twist', 'none')
+EGO_SOURCES = ('radar_imu', 'twist', 'lidar', 'none')
+REJECTED_VARIANCE = 1e3                     # lidar odometry: larger = scan not used
 COLORS = {'car': (0.2, 0.5, 1.0), 'person': (1.0, 0.6, 0.1), 'cyclist': (0.1, 0.9, 0.9)}
 MIN_ARROW_SPEED = 0.3                       # [m/s] slower tracks get no arrow
 
@@ -49,7 +51,9 @@ class TrackingNode(Node):
         source = p('ego.source', 'radar_imu')
         if source not in EGO_SOURCES:
             raise ValueError(f'ego.source must be one of {EGO_SOURCES}')
-        self._ego = EgoMotion(delay=p('ego.delay', 0.12),
+        delay = p('ego.delay', 0.12)
+        lidar_delay = p('ego.lidar_delay', 0.05)
+        self._ego = EgoMotion(delay=lidar_delay if source == 'lidar' else delay,
                               stationary_speed=p('ego.stationary_speed', 0.05),
                               bias_time_constant=p('ego.bias_time_constant', 60.0),
                               gyro_bias=p('ego.gyro_bias', 0.0),
@@ -94,6 +98,9 @@ class TrackingNode(Node):
         elif source == 'twist':
             self.create_subscription(TwistStamped, p('ego.twist_topic', '/sd_current_twist'),
                                      self._on_twist, 200)
+        elif source == 'lidar':
+            self.create_subscription(Odometry, p('ego.lidar_topic', '/lidar_odometry/odom'),
+                                     self._on_lidar_odom, 50)
 
         self._frames = 0
         self._shown = 0
@@ -107,6 +114,16 @@ class TrackingNode(Node):
 
     def _on_imu(self, msg):
         self._ego.add_yaw_rate(stamp_s(msg), msg.angular_velocity.z)
+
+    def _on_lidar_odom(self, msg):
+        # Twist of the lidar origin in the lidar frame (no mounting to remove); scans the
+        # odometry did not use carry a huge variance and are skipped (the last one is held).
+        if msg.twist.covariance[0] > REJECTED_VARIANCE:
+            return
+        t = stamp_s(msg)
+        tw = msg.twist.twist
+        self._ego.add_velocity(t, tw.linear.x, tw.linear.y)
+        self._ego.add_yaw_rate(t - self._ego.delay, tw.angular.z)
 
     def _on_twist(self, msg):
         t = stamp_s(msg)
@@ -137,9 +154,11 @@ class TrackingNode(Node):
         self._look_up_radar(lidar_frame)
         t = stamp_s(msg)
         pose = self._ego.pose_at(t)
-        if self._source == 'radar_imu' and not self._ego.has_velocity and not self._no_ego:
+        if self._source in ('radar_imu', 'lidar') and not self._ego.has_velocity \
+                and not self._no_ego:
             self._no_ego = True
-            self.get_logger().warn('No /radar/ego_velocity yet: tracking as if standing still')
+            topic = '/radar/ego_velocity' if self._source == 'radar_imu' else 'lidar odometry'
+            self.get_logger().warn(f'No {topic} yet: tracking as if standing still')
 
         detections = [self._to_detection(d, pose) for d in msg.detections if d.results]
         tracks = self._tracker.step(t, detections)

@@ -43,7 +43,9 @@ Every fused frame (10 Hz):
    degrees of drift in 10 s). While the radar says the vehicle stands still, the yaw rate is 0
    and the gyro reading goes into the offset: the mean over all standstill time so far.
    `ego.source: twist` uses the vehicle odometry `/sd_current_twist` instead (only in some bags,
-   and its yaw rate drifts, see Results); `none` assumes standing still.
+   and its yaw rate drifts, see Results); `lidar` uses the lidar odometry of `lidar_odometry`
+   (KISS-ICP: speed and yaw rate from scan registration, scans it did not use are skipped), to
+   compare it with `radar_imu` on the same bag; `none` assumes standing still.
 2. **Predict** every track to the frame's time: Kalman filter, constant velocity, state
    `[x, y, vx, vy]`. The process noise depends on the class (a person can stop and turn faster
    than a car).
@@ -101,8 +103,9 @@ All in `config/tracking.yaml`.
 | `output_frame` | `lidar` | `lidar` or `world`: frame of the published tracks and markers |
 | `publish_tf` | `true` | broadcast `world_frame -> lidar frame` |
 | `radar_frame` | `radar` | TF frame of the radar (mounting, line of sight) |
-| `ego.source` | `radar_imu` | `radar_imu`, `twist` or `none` |
-| `ego.radar_topic`, `ego.imu_topic`, `ego.twist_topic` | `/radar/ego_velocity`, `/velodyne/imu`, `/sd_current_twist` | ego-motion inputs |
+| `ego.source` | `radar_imu` | `radar_imu`, `twist`, `lidar` or `none` |
+| `ego.radar_topic`, `ego.imu_topic`, `ego.twist_topic`, `ego.lidar_topic` | `/radar/ego_velocity`, `/velodyne/imu`, `/sd_current_twist`, `/lidar_odometry/odom` | ego-motion inputs |
+| `ego.lidar_delay` | `0.05` | [s] the lidar odometry's twist belongs this much before its stamp |
 | `ego.delay` | `0.12` | [s] velocity messages are stamped this much after the moment they show |
 | `ego.stationary_speed` | `0.05` | [m/s] below this the gyro offset is learned |
 | `ego.bias_time_constant` | `60.0` | [s] the gyro offset is the mean over all standstill up to this long, then a running average over it |

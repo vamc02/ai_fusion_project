@@ -11,6 +11,7 @@ Each sensor is preprocessed by its own node, and detectors read the processed to
 
 /pointpillars/detections + /yolo/detections + /processed/radar --> late_fusion --> /fusion/detections
 /fusion/detections + /radar/ego_velocity + /velodyne/imu --> tracking --> /tracking/tracks
+/velodyne/points_raw --> lidar_odometry --> /lidar_odometry/odom (KISS-ICP; for ego-motion fusion)
 ```
 
 ## Layout
@@ -34,6 +35,7 @@ ws/src/
   yolo_ros/                COCO-pretrained YOLO11m: 2D boxes on the camera, rule-based cyclist
   late_fusion/             pairs the 3D and 2D boxes into one list of objects, with radar velocity
   tracking/                multi-object tracking of the fused objects: IDs, velocity, voted class
+  lidar_odometry/          lidar-only odometry (KISS-ICP) with jump checks, to fuse with radar/IMU
 ```
 
 Not in git: `ws/build`, `ws/install`, `ws/log` (made by colcon), `ws/models` (downloaded),
@@ -67,8 +69,8 @@ scripts/tmux.sh            # or: scripts/tmux.sh studentProject1
 scripts/tmux.sh stop       # close everything
 ```
 
-This opens seven panes with the commands already typed in. Click a pane and press Enter, in order
-from 1 to 7. Wait until PointPillars and YOLO have loaded (about 15 s) before starting the bag.
+This opens eight panes with the commands already typed in. Click a pane and press Enter, in order
+from 1 to 8. Wait until PointPillars and YOLO have loaded (about 15 s) before starting the bag.
 
 ### By hand
 
@@ -94,6 +96,7 @@ ros2 launch yolo_ros yolo.launch.py                      # wait for the model to
 ros2 launch centerpoint_ros centerpoint.launch.py         # optional, instead of or with PointPillars
 ros2 launch preprocessing_bringup preprocessing.launch.py
 ros2 launch late_fusion late_fusion.launch.py
+ros2 launch lidar_odometry lidar_odometry.launch.py   # optional: lidar-only odometry
 ros2 launch tracking tracking.launch.py
 ros2 bag play /bags/studentProject --clock --topics /PointCloudDetection /tf_static \
   /velodyne/points_raw /blackfly_s/cam0/image_rectified /velodyne/imu /sd_current_twist
