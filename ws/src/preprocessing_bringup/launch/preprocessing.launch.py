@@ -1,6 +1,7 @@
-"""Start lidar, radar and camera preprocessing together.
+"""Start lidar and radar preprocessing together.
 
-Outputs /processed/lidar, /processed/radar and /processed/camera. Play the bag and open RViz2 separately.
+Outputs /processed/lidar and /processed/radar. Play the bag and open RViz2 separately.
+The camera needs no preprocessing: yolo_ros reads /blackfly_s/cam0/image_rectified directly.
 
 Example:
   ros2 launch preprocessing_bringup preprocessing.launch.py
@@ -20,7 +21,6 @@ from launch_ros.actions import Node
 def generate_launch_description():
     lidar_share = get_package_share_directory('lidar_preprocessing')
     radar_share = get_package_share_directory('radar_preprocessing')
-    camera_share = get_package_share_directory('camera_preprocessing')
     use_sim_time = LaunchConfiguration('use_sim_time')
 
     args = [
@@ -28,12 +28,8 @@ def generate_launch_description():
             lidar_share, 'config', 'lidar_preprocessing.yaml')),
         DeclareLaunchArgument('radar_params_file', default_value=os.path.join(
             radar_share, 'config', 'radar_preprocessing.yaml')),
-        DeclareLaunchArgument('camera_params_file', default_value=os.path.join(
-            camera_share, 'config', 'camera_preprocessing.yaml')),
         DeclareLaunchArgument('lidar', default_value='true', description='run lidar preprocessing'),
         DeclareLaunchArgument('radar', default_value='true', description='run radar preprocessing'),
-        DeclareLaunchArgument('camera', default_value='true',
-                              description='run camera preprocessing'),
         DeclareLaunchArgument('use_sim_time', default_value='true',
                               description="use /clock, e.g. from 'ros2 bag play --clock'"),
         DeclareLaunchArgument('lidar_stamp_offset', default_value='',
@@ -59,11 +55,4 @@ def generate_launch_description():
         parameters=[LaunchConfiguration('radar_params_file'), {'use_sim_time': use_sim_time}],
         condition=IfCondition(LaunchConfiguration('radar')),
     )
-    camera = Node(
-        package='camera_preprocessing', executable='camera_preprocessor',
-        name='camera_preprocessing', output='screen',
-        parameters=[LaunchConfiguration('camera_params_file'), {'use_sim_time': use_sim_time}],
-        condition=IfCondition(LaunchConfiguration('camera')),
-    )
-
-    return LaunchDescription(args + [OpaqueFunction(function=lidar), radar, camera])
+    return LaunchDescription(args + [OpaqueFunction(function=lidar), radar])

@@ -14,7 +14,7 @@
   <exec_depend>vision_msgs</exec_depend>
   <exec_depend>visualization_msgs</exec_depend>
   <exec_depend>tf2_ros</exec_depend>
-  <exec_depend>camera_preprocessing</exec_depend>
+  <exec_depend>yolo_ros</exec_depend>
   <exec_depend>radar_preprocessing</exec_depend>
   <exec_depend>launch</exec_depend>
   <exec_depend>launch_ros</exec_depend>

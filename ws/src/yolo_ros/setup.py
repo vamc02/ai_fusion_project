@@ -18,7 +18,7 @@ setup(
     zip_safe=True,
     maintainer="Madalina Lupacescu",
     maintainer_email="madalina.lupacescu@mail.ru",
-    description="YOLO11m 2D detection node",
+    description="YOLO11m 2D detection node with a rule-based cyclist class",
     license="Apache-2.0",
     extras_require={"test": ["pytest"]},
     entry_points={

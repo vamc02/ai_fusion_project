@@ -16,7 +16,7 @@ from launch_ros.actions import Node
 
 def generate_launch_description():
     share = get_package_share_directory('late_fusion')
-    camera_share = get_package_share_directory('camera_preprocessing')
+    camera_share = get_package_share_directory('yolo_ros')
 
     args = [
         DeclareLaunchArgument('params_file',

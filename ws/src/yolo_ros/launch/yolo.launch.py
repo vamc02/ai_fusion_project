@@ -1,7 +1,8 @@
-"""Run YOLO11m on the preprocessed camera image.
+"""Run YOLO11m (+ rule-based cyclist class) on the camera image (full resolution, FP16;
+boxes in original pixels).
 
-Reads /processed/camera (from preprocessing_bringup), outputs /yolo/detections and /yolo/image.
-Start this before playing the bag, so the model is loaded.
+Reads /blackfly_s/cam0/image_rectified directly from the bag, outputs /yolo/detections and
+/yolo/image. Start this before playing the bag, so the model is loaded.
   ros2 launch yolo_ros yolo.launch.py
 """
 

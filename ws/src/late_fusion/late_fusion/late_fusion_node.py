@@ -77,7 +77,7 @@ class LateFusion(Node):
         self._matrix, self._image_size = load_intrinsics(p('calibration_file', ''))
         self._camera_delay = p('camera_delay', 0.12)
         self._max_time_diff = p('max_time_diff', 0.06)
-        self._max_wait = p('max_wait', 1.5)
+        self._max_wait = p('max_wait', 0.5)
         self._fuse_args = {'min_iou': p('min_iou', 0.3),
                            'lidar_only_factor': p('lidar_only_factor', 0.5),
                            'ground_z': p('ground_z', -1.6)}

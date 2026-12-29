@@ -14,7 +14,8 @@ For every lidar frame:
 
 1. Find the camera frame showing the same moment.
 2. Project the 3D boxes into the image and pair them with 2D boxes of the same class, so that the
-   total overlap (IoU) is largest (Hungarian algorithm).
+   total overlap (IoU) is largest (Hungarian algorithm). Then pair the leftover people and cyclists
+   with each other (see Cyclists).
 3. Publish one box per object:
 
 | Found by | Marker | Position and size | Score |
@@ -26,6 +27,22 @@ For every lidar frame:
 4. Give each object a velocity from the radar points inside its box (see below).
 
 There is no tracking yet. Trucks and buses from YOLO count as `car`.
+
+## Cyclists
+
+PointPillars has a `cyclist` class (rider and bicycle in one box). YOLO's COCO classes don't, so
+`yolo_ros`' cyclist rule turns a person riding a bicycle into one `cyclist` box. The two pair like
+any other class. A bicycle without a rider is ignored.
+
+The sensors don't always agree on the class: if YOLO misses the half-hidden bicycle, the rider stays
+a `person`, and PointPillars sometimes calls a cyclist a pedestrian. So after the same-class pairs,
+the remaining person and cyclist boxes are paired with each other, and the result is a `cyclist`
+(whichever sensor saw the bicycle is believed). Without this, one cyclist would show up as two
+objects, a grey lidar box and a magenta camera box. A car is never paired with a person or cyclist.
+
+A cyclist only the camera saw gets PointPillars' cyclist size (1.76 x 0.6 x 1.73 m). It is turned
+across the line of sight if its 2D box is wider than 0.7 x its height (seen from the side). The
+centre offsets for cyclists (0.4 m, 0.3 m from the side) are guesses, not yet checked on a bag.
 
 ## Radar velocity
 
@@ -62,13 +79,14 @@ ros2 launch late_fusion late_fusion.launch.py
 rviz2 -d config/ai_fusion.rviz --ros-args -p use_sim_time:=true    # from /ws
 ```
 
-The output is about 0.5 s behind the bag, because YOLO's `centered` filter needs 4 later frames.
+Each lidar frame waits up to `max_wait` (0.5 s) for its camera frame, so the output is a little
+behind the bag: about YOLO's delay, which `yolo_ros` prints when it shuts down.
 
 ## Output
 
 `/fusion/detections` (`vision_msgs/Detection3DArray`) in the lidar frame, with the lidar stamp
-(after `lidar_preprocessing` corrected it). In each detection, `results[0]` is the class (`car` or
-`person`) and the fused score. Then come the scores of the sensors that found it, with `class_id`
+(after `lidar_preprocessing` corrected it). In each detection, `results[0]` is the class (`car`,
+`person` or `cyclist`) and the fused score. Then come the scores of the sensors that found it, with `class_id`
 `lidar` and `camera`. If the radar measured a velocity, a last result has `class_id` `radar`.
 Its `pose.pose.position` is the velocity (vx, vy, 0) in m/s in the lidar frame
 (vision_msgs has no velocity field), and its score is the radar support:
@@ -82,7 +100,7 @@ Set in `config/late_fusion.yaml`:
 |---|---|---|
 | `camera_delay` | `0.12` | Seconds between a lidar stamp and the stamp of the image showing the same moment |
 | `max_time_diff` | `0.06` | Camera frames further away than this are not used |
-| `max_wait` | `1.5` | Seconds to wait for the camera before publishing the lidar boxes unchanged |
+| `max_wait` | `0.5` | Seconds to wait for the camera before publishing the lidar boxes unchanged |
 | `min_iou` | `0.3` | Overlap needed to pair a 3D box with a 2D box |
 | `lidar_only_factor` | `0.5` | Score factor for lidar boxes the camera should see but doesn't |
 | `ground_z` | `-1.6` | Ground height in the lidar frame |
@@ -98,7 +116,7 @@ Set in `config/late_fusion.yaml`:
 | `radar.heading_classes` | `[car, cyclist]` | Classes whose box heading is trusted |
 | `radar.boost` | `0.0` | If > 0, objects with >= 2 moving radar points get `1 - (1 - score)(1 - boost)`. Off: it is not checked yet |
 
-Launch arguments: `params_file`, `calibration_file` (default: the one in `camera_preprocessing`)
+Launch arguments: `params_file`, `calibration_file` (default: the one in `yolo_ros`)
 and `use_sim_time`.
 
 ## Limits

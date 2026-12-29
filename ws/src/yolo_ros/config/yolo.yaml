@@ -1,23 +1,33 @@
 yolo:
   ros__parameters:
-    input_topic: /processed/camera      # from camera_preprocessing
+    # Camera topic in the bag, used directly (no camera preprocessing node).
+    # Check the name and type with `ros2 bag info <bag>`; set input_compressed: true if it is
+    # a sensor_msgs/CompressedImage.
+    input_topic: /blackfly_s/cam0/image_rectified
+    input_compressed: false
+    input_reliable: false       # false = best effort (connects to any publisher); see yolo_node.py
+    queue_depth: 1              # images kept while YOLO is busy; 1 = always the newest frame (see README)
     detections_topic: /yolo/detections
     image_topic: /yolo/image
-    publish_annotated: true
+    publish_annotated: true     # full-resolution image with boxes (RViz); set false to save time
 
-    # Downloaded automatically to this path on the first run if it is missing.
+    # .pt weights are downloaded to this path on the first run if missing. For TensorRT, export
+    # the .engine on the machine that runs the node (see README) and point model_path to it.
     model_path: /ws/models/yolo11m.pt
     device: ''                  # '' = first GPU if available, else CPU; or 'cpu', '0'
+    half: true                  # FP16 on an NVIDIA GPU: 2.3x faster at 1920, confidences shift ~0.01; ignored on CPU
     conf: 0.6                   # all 80 COCO classes are kept
-    imgsz: 640                  # must match camera_preprocessing
-    orig_width: 1920            # original camera image, to map boxes back to its pixels
+    # YOLO input size [height, width]: full resolution, the 1920x1200 frame padded to 1920x1216
+    # (YOLO needs multiples of 32; no shrinking, no crop). Needed to find the bicycle under a rider
+    # (cyclist rule). A TensorRT .engine must be exported with the same size (imgsz=1216,1920).
+    # [416, 640] = 1/3 size: about 2x faster, but misses many bicycles (see README).
+    imgsz: [1216, 1920]
+    orig_width: 1920            # original camera image size (boxes are in these pixels)
     orig_height: 1200
+    camera_rate: 10.0           # [Hz] only used to count skipped frames in the shutdown log
 
-    # M-of-N temporal filter: keep a box only if the same class (IoU >= iou_match) is
-    # found in >= min_hits of window frames. Removes one-off false positives, e.g. a
-    # 'skateboard' at the pedestrian's feet and the ego hood detected as 'car'.
-    temporal_filter: centered   # centered (+0.4 s delay) | causal (no delay) | off
-    window: 9
-    min_hits: 5
-    iou_match: 0.3
-    flush_timeout: 1.0          # s without images -> publish the last held frames
+    # Rule-based 'cyclist' class (no training): person riding a bicycle -> one 'cyclist'
+    # box (union of both), score = lower of the two confidences. Matches PointPillars' Cyclist.
+    cyclist_rule: true
+    bike_conf: 0.4              # a bicycle under a rider is partly hidden -> lower threshold
+    min_bike_covered: 0.3       # fraction of the bicycle box that must lie inside the person box

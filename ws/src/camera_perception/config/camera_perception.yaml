@@ -1,0 +1,33 @@
+yolo_detector:
+  ros__parameters:
+    # Camera topic in the bag. Check the name and type with `ros2 bag info <bag>`;
+    # set input_compressed: true if it is a sensor_msgs/CompressedImage.
+    input_topic: /blackfly_s/cam0/image_rectified
+    input_compressed: false
+    detections_topic: /yolo/detections
+    image_topic: /yolo/image
+    publish_annotated: true     # full-resolution image with boxes; set false to save time
+
+    # Downloaded automatically to this path on the first run if it is missing.
+    model_path: /ws/models/yolo11m.pt
+    device: ''                  # '' = first GPU if available, else CPU; or 'cpu', '0'
+    conf: 0.6                   # all 80 COCO classes are kept
+    imgsz: 1920                 # full resolution: frames are NOT shrunk to 640
+    orig_width: 1920            # original camera image, to map boxes back to its pixels
+    orig_height: 1200
+
+    # Rule-based 'cyclist' class (no training): person riding a bicycle -> one 'cyclist'
+    # box (union of both), score = lower of the two confidences. Matches PointPillars' Cyclist.
+    cyclist_rule: true
+    bike_conf: 0.4              # a bicycle under a rider is partly hidden -> lower threshold
+    min_bike_covered: 0.3       # fraction of the bicycle box that must lie inside the person box
+
+camera_player:
+  ros__parameters:
+    # data_dir is set with the launch argument data_dir:=/path (camera/ + camera_timestamps.csv)
+    calib_file: ''              # '' = config/camera_front_center_autoware_camera_calibration.yaml of this package
+    output_topic: /blackfly_s/cam0/image_rectified   # same topic as the bag, so yolo_detector needs no change
+    info_topic: /camera/camera_info
+    rate: 10.0
+    loop: false
+    frame_id: cam0

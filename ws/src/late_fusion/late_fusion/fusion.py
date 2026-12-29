@@ -13,15 +13,24 @@ import cv2
 import numpy as np
 from scipy.optimize import linear_sum_assignment
 
-# YOLO (COCO) class -> fused class. Other COCO classes are ignored.
-CAMERA_CLASSES = {'person': 'person', 'car': 'car', 'truck': 'car', 'bus': 'car'}
+# YOLO class -> fused class. Other COCO classes are ignored. 'cyclist' is not a COCO class: it
+# comes from yolo_ros' cyclist rule (a person riding a bicycle). Riderless bicycles are ignored.
+CAMERA_CLASSES = {'person': 'person', 'car': 'car', 'truck': 'car', 'bus': 'car',
+                  'cyclist': 'cyclist'}
+# Classes that the sensors confuse with each other: a rider whose bicycle is hidden is a 'person'
+# to YOLO, and PointPillars sometimes calls a cyclist a pedestrian. Such pairs are matched after
+# the same-class pairs, and the fused object is a cyclist (whoever saw the bicycle is believed).
+RELATED_CLASSES = {('person', 'cyclist'), ('cyclist', 'person')}
 
-# Size (dx, dy, dz) given to objects only the camera detected.
-DEFAULT_SIZES = {'person': (0.6, 0.6, 1.75), 'car': (4.2, 1.8, 1.6)}
+# Size (dx, dy, dz) given to objects only the camera detected (cyclist: PointPillars' anchor).
+DEFAULT_SIZES = {'person': (0.6, 0.6, 1.75), 'car': (4.2, 1.8, 1.6), 'cyclist': (1.76, 0.6, 1.73)}
 # [m] from the median lidar point on an object to its centre, along the line of sight. Set so
 # that camera-only positions agree with PointPillars on the studentProject bags, which show one
-# parked car from the front and one person at a time. The side value is a guess.
-CENTRE_OFFSETS = {'person': 0.03, 'car': 0.9, 'car side': 0.4}
+# parked car from the front and one person at a time. The side and cyclist values are guesses.
+CENTRE_OFFSETS = {'person': 0.03, 'car': 0.9, 'car side': 0.4,
+                  'cyclist': 0.4, 'cyclist side': 0.3}
+# 2D box width / height above which a camera-only object is taken as seen from the side.
+SIDE_VIEW = {'car': 2.0, 'cyclist': 0.7}
 
 NEAR = 0.3                                    # [m] points closer to the image plane are cut off
 EDGES = [(0, 1), (1, 3), (3, 2), (2, 0), (4, 5), (5, 7), (7, 6), (6, 4),
@@ -119,17 +128,19 @@ def iou_matrix(a, b):
     return overlap / np.maximum(areas[0] + areas[1] - overlap, 1e-9)
 
 
-def match(lidar_boxes_2d, lidar_classes, camera_boxes, camera_classes, min_iou):
+def match(lidar_boxes_2d, lidar_classes, camera_boxes, camera_classes, min_iou, allowed=None):
     """Best one-to-one pairs (lidar index, camera index) of the same class.
 
     Maximises the total IoU (Hungarian algorithm). ``lidar_boxes_2d`` may contain None for
-    boxes outside the image.
+    boxes outside the image. ``allowed``, a set of (lidar class, camera class), replaces the
+    same-class rule.
     """
     visible = [i for i, b in enumerate(lidar_boxes_2d) if b is not None]
     if not visible or not len(camera_boxes):
         return []
     iou = iou_matrix([lidar_boxes_2d[i] for i in visible], camera_boxes)
-    same_class = np.array([[lidar_classes[i] == c for c in camera_classes] for i in visible])
+    ok = ((lambda a, b: a == b) if allowed is None else (lambda a, b: (a, b) in allowed))
+    same_class = np.array([[ok(lidar_classes[i], c) for c in camera_classes] for i in visible])
     iou[~same_class | (iou < min_iou)] = 0.0
     rows, cols = linear_sum_assignment(-iou)
     return [(visible[r], int(c)) for r, c in zip(rows, cols) if iou[r, c] > 0]
@@ -170,9 +181,9 @@ def locate(points, camera, box_2d, class_id, ground_z, min_points=5):
     yaw = float(np.arctan2(direction[1], direction[0]))
     dx, dy, dz = DEFAULT_SIZES[class_id]
     offset = CENTRE_OFFSETS[class_id]
-    if class_id == 'car' and w > 2.0 * h:     # seen from the side
+    if class_id in SIDE_VIEW and w > SIDE_VIEW[class_id] * h:     # seen from the side
         yaw += np.pi / 2
-        offset = CENTRE_OFFSETS['car side']
+        offset = CENTRE_OFFSETS[class_id + ' side']
     x, y = surface + direction * offset
     return np.array([x, y, ground_z + dz / 2, dx, dy, dz, yaw])
 
@@ -194,10 +205,19 @@ def fuse(lidar, camera_detections, points, camera, min_iou=0.3, lidar_only_facto
     projected = [camera.project_box(b) for b, _, _ in lidar]
     pairs = dict(match([p for p, _ in projected], [c for _, c, _ in lidar],
                        [b for b, _, _ in seen], [c for _, c, _ in seen], min_iou))
+    # Second pass: person <-> cyclist among the boxes that are still unpaired.
+    rest_l = [i for i in range(len(lidar)) if i not in pairs]
+    rest_c = [j for j in range(len(seen)) if j not in pairs.values()]
+    for a, b in match([projected[i][0] for i in rest_l], [lidar[i][1] for i in rest_l],
+                      [seen[j][0] for j in rest_c], [seen[j][1] for j in rest_c], min_iou,
+                      allowed=RELATED_CLASSES):
+        pairs[rest_l[a]] = rest_c[b]
     out = []
     for i, (box, class_id, score) in enumerate(lidar):
         if i in pairs:
-            camera_score = seen[pairs[i]][2]
+            camera_class, camera_score = seen[pairs[i]][1:]
+            if camera_class != class_id:      # a related pair: one sensor saw the bicycle
+                class_id = 'cyclist'
             # Treats the two sensors as independent evidence.
             fused = 1.0 - (1.0 - score) * (1.0 - camera_score)
             out.append(Fused(np.asarray(box), class_id, fused, score, camera_score))
