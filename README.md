@@ -10,8 +10,11 @@ Each sensor is preprocessed by its own node, and detectors read the processed to
 /blackfly_s/cam0/image_rectified --> yolo_ros --> /yolo/detections
 
 /pointpillars/detections + /yolo/detections + /processed/radar --> late_fusion --> /fusion/detections
-/fusion/detections + /radar/ego_velocity + /velodyne/imu --> tracking --> /tracking/tracks
-/velodyne/points_raw --> lidar_odometry --> /lidar_odometry/odom (KISS-ICP; for ego-motion fusion)
+/fusion/detections + /ego/odom --> tracking --> /tracking/tracks
+/radar/ego_velocity + /velodyne/imu --> odometry (radar_imu) --> /odometry/radar_imu
+/velodyne/points_raw                --> odometry (kiss_icp)  --> /odometry/kiss_icp (off; comparison only)
+/velodyne/points_raw + /velodyne/imu --> odometry (fast_lio) --> /odometry/fast_lio
+/odometry/radar_imu + /odometry/fast_lio --> odometry (ego_odometry, average) --> /ego/odom
 ```
 
 ## Layout
@@ -35,7 +38,10 @@ ws/src/
   yolo_ros/                COCO-pretrained YOLO11m: 2D boxes on the camera, rule-based cyclist
   late_fusion/             pairs the 3D and 2D boxes into one list of objects, with radar velocity
   tracking/                multi-object tracking of the fused objects: IDs, velocity, voted class
-  lidar_odometry/          lidar-only odometry (KISS-ICP) with jump checks, to fuse with radar/IMU
+  odometry/                ego-motion odometry from three sources, as nav_msgs/Odometry:
+    odometry/              radar + IMU, KISS-ICP (lidar), the FAST-LIO adapter, /ego/odom; ego.py
+    fast_lio/              FAST-LIO2 (lidar + IMU), vendored from hku-mars (GPL-2.0)
+    livox_ros_driver2/     only Livox's message definitions, which FAST-LIO needs to build
 ```
 
 Not in git: `ws/build`, `ws/install`, `ws/log` (made by colcon), `ws/models` (downloaded),
@@ -96,7 +102,7 @@ ros2 launch yolo_ros yolo.launch.py                      # wait for the model to
 ros2 launch centerpoint_ros centerpoint.launch.py         # optional, instead of or with PointPillars
 ros2 launch preprocessing_bringup preprocessing.launch.py
 ros2 launch late_fusion late_fusion.launch.py
-ros2 launch lidar_odometry lidar_odometry.launch.py   # optional: lidar-only odometry
+ros2 launch odometry odometry.launch.py                 # ego odometry (/ego/odom) for tracking
 ros2 launch tracking tracking.launch.py
 ros2 bag play /bags/studentProject --clock --topics /PointCloudDetection /tf_static \
   /velodyne/points_raw /blackfly_s/cam0/image_rectified /velodyne/imu /sd_current_twist

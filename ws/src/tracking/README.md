@@ -31,9 +31,12 @@ driven, gyro offset).
 
 Every fused frame (10 Hz):
 
-1. **Ego motion** (`ego.py`). The tracks live in a fixed world frame `odom`, which starts where
-   the lidar is at the first frame; a parked car then stands still while the vehicle drives
-   past it. The lidar's pose in `odom` is integrated from
+1. **Ego motion** (`EgoMotion` in the odometry package's `ego.py`). The tracks live in a fixed
+   world frame `odom`, which starts where the lidar is at the first frame; a parked car then
+   stands still while the vehicle drives past it. The lidar's pose in `odom` is integrated from
+   the speed and yaw rate of `/ego/odom` (`ego.source: odometry`, the default): the average of
+   two odometry sources of the odometry package, radar + IMU and FAST-LIO (lidar + IMU), see its
+   README. With `ego.source: radar_imu` the tracker computes radar + IMU itself, from
    - the **speed** from the radar (`/radar/ego_velocity`, the radar's own velocity from
      radar_preprocessing, moved to the lidar origin: mounting rotation from TF, and the sideways
      motion of a sensor ahead of the lidar while turning removed), and
@@ -43,9 +46,10 @@ Every fused frame (10 Hz):
    degrees of drift in 10 s). While the radar says the vehicle stands still, the yaw rate is 0
    and the gyro reading goes into the offset: the mean over all standstill time so far.
    `ego.source: twist` uses the vehicle odometry `/sd_current_twist` instead (only in some bags,
-   and its yaw rate drifts, see Results); `lidar` uses the lidar odometry of `lidar_odometry`
-   (KISS-ICP: speed and yaw rate from scan registration, scans it did not use are skipped), to
-   compare it with `radar_imu` on the same bag; `none` assumes standing still.
+   and its yaw rate drifts, see Results); `none` assumes standing still. With `odometry`,
+   `ego.odometry_topic` can also be one source alone (`/odometry/radar_imu`,
+   `/odometry/fast_lio`, `/odometry/kiss_icp`) to compare them on the same bag; twists the
+   odometry does not trust are skipped.
 2. **Predict** every track to the frame's time: Kalman filter, constant velocity, state
    `[x, y, vx, vy]`. The process noise depends on the class (a person can stop and turn faster
    than a car).
@@ -103,9 +107,9 @@ All in `config/tracking.yaml`.
 | `output_frame` | `lidar` | `lidar` or `world`: frame of the published tracks and markers |
 | `publish_tf` | `true` | broadcast `world_frame -> lidar frame` |
 | `radar_frame` | `radar` | TF frame of the radar (mounting, line of sight) |
-| `ego.source` | `radar_imu` | `radar_imu`, `twist`, `lidar` or `none` |
-| `ego.radar_topic`, `ego.imu_topic`, `ego.twist_topic`, `ego.lidar_topic` | `/radar/ego_velocity`, `/velodyne/imu`, `/sd_current_twist`, `/lidar_odometry/odom` | ego-motion inputs |
-| `ego.lidar_delay` | `0.05` | [s] the lidar odometry's twist belongs this much before its stamp |
+| `ego.source` | `odometry` | `odometry`, `radar_imu`, `twist` or `none` |
+| `ego.radar_topic`, `ego.imu_topic`, `ego.twist_topic`, `ego.odometry_topic` | `/radar/ego_velocity`, `/velodyne/imu`, `/sd_current_twist`, `/ego/odom` | ego-motion inputs |
+| `ego.odometry_delay` | `0.0` | [s] the odometry's twist belongs this much before its stamp (`0.05` for `/odometry/fast_lio` and `/odometry/kiss_icp`) |
 | `ego.delay` | `0.12` | [s] velocity messages are stamped this much after the moment they show |
 | `ego.stationary_speed` | `0.05` | [m/s] below this the gyro offset is learned |
 | `ego.bias_time_constant` | `60.0` | [s] the gyro offset is the mean over all standstill up to this long, then a running average over it |
@@ -160,14 +164,13 @@ used for tracking. The distance driven: 56.7 m from the radar, 56.0 m from the o
 
 ## Tests
 
-No ROS or GPU needed:
+No ROS or GPU needed (`ego.py` is tested in the odometry package, `test_ego.py`):
 
 ```bash
 python3 -m pytest ws/src/tracking/test
 ```
 
-`test_ego.py`: straight line, circle, gyro offset learned only while standing, stamp delay,
-radar lever arm and mounting rotation, frame conversions. `test_tracker.py`: velocity of a
+`test_tracker.py`: velocity of a
 moving object, a one-frame false positive is never shown, a 0.3 s gap keeps the ID, tracks end
 after `max_coast`, two objects keep their IDs, a flickering cyclist stays a cyclist, a clear
 class change is followed, car and person are never matched, a duplicate box starts no track,

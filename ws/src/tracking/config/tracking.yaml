@@ -10,14 +10,17 @@ tracking:
 
     # Own motion of the vehicle, removed before tracking.
     ego:
-      source: radar_imu               # radar_imu | twist | lidar | none (= standing still)
+      # odometry (default): /ego/odom, the average of radar + IMU and FAST-LIO (odometry package)
+      source: odometry                # odometry | radar_imu | twist | none (= standing still)
       radar_topic: /radar/ego_velocity  # from radar_preprocessing: speed (radar_imu)
       imu_topic: /velodyne/imu        # gyroscope z: yaw rate (radar_imu)
       twist_topic: /sd_current_twist  # vehicle odometry, only in some bags (twist)
-      lidar_topic: /lidar_odometry/odom  # lidar_odometry (KISS-ICP): speed and yaw rate (lidar)
-      # [s] the lidar odometry's twist is the mean over the last scan: it belongs half a scan
-      # before its stamp (lidar)
-      lidar_delay: 0.05
+      # nav_msgs/Odometry from the odometry package (odometry): /ego/odom, or one source
+      # (/odometry/radar_imu, /odometry/fast_lio, /odometry/kiss_icp) to compare
+      odometry_topic: /ego/odom
+      # [s] its twist belongs this much before its stamp: 0.0 for /ego/odom and
+      # /odometry/radar_imu, 0.05 (half a scan) for /odometry/fast_lio and /odometry/kiss_icp
+      odometry_delay: 0.0
       # [s] velocity messages are stamped this much after the moment they show (radar
       # receive time, as in late_fusion's radar.delay; the odometry matches the radar)
       delay: 0.12

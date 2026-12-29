@@ -1,7 +1,7 @@
 """Track the fused objects.
 
-Needs late_fusion (and for the default ego motion radar_preprocessing) running, and the bag
-playing /velodyne/imu. Play the bag and open RViz2 separately.
+Needs late_fusion and the ego odometry (/ego/odom: odometry.launch.py, with
+radar_preprocessing) running. Play the bag and open RViz2 separately.
   ros2 launch tracking tracking.launch.py
 """
 

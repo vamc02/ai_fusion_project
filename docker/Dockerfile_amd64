@@ -171,9 +171,14 @@ RUN python3 -m pip install --no-cache-dir \
     "torch-scatter==2.1.2" -f https://data.pyg.org/whl/torch-2.4.0+cu124.html \
     "numpy==1.26.4"
 
-# KISS-ICP for lidar_odometry (lidar-only odometry, scan-to-map ICP). Prebuilt wheel with
-# its own C++ core; numpy stays at 1.26.4.
+# KISS-ICP for the odometry package (lidar-only odometry, scan-to-map ICP). Prebuilt wheel
+# with its own C++ core; numpy stays at 1.26.4.
 RUN python3 -m pip install --no-cache-dir "kiss-icp==1.3.0" "numpy==1.26.4"
+
+# FAST-LIO (ws/src/odometry/fast_lio, built with colcon) needs PCL, pcl_ros and the Python headers.
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    ros-humble-pcl-ros ros-humble-pcl-conversions libpcl-dev libeigen3-dev python3-dev \
+    && rm -rf /var/lib/apt/lists/*
 
 # CenterPoint's 2D backbone (and box_utils) use np.int / np.bool, which numpy 1.24+ removed.
 RUN sed -i "s/astype(np\.int)/astype(int)/" /opt/OpenPCDet/pcdet/models/backbones_2d/base_bev_backbone.py \
