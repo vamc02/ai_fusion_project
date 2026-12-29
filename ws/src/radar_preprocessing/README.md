@@ -91,6 +91,13 @@ by `v` (both on a fixed −5…+5 m/s rainbow scale).
 | `snr_or_rcs` | float32 | the configured quality field (here RCS [dBsm]); NaN if none |
 | `is_static` | uint8 | 1 = static world point (RANSAC inlier, or \|v_r_comp\| < `static_threshold`) |
 
+`/radar/ego_velocity` (`geometry_msgs/TwistStamped`, one per radar frame with a fresh ego
+estimate, i.e. `ego_status: ok`; not for held or invalid ones): the velocity of the radar
+itself in the **radar sensor frame** (`twist.linear`, m/s; `z` is 0 for RANSAC), with the
+input cloud's stamp and frame. With `ransac` it is the Doppler estimate, with `odom` the
+odometry twist moved to the sensor. It includes yaw rate x lever arm (the sensor is not on the
+rear axle), so its sideways part is not slip. For downstream ego motion (e.g. tracking).
+
 `/radar/diagnostics` (`diagnostic_msgs/DiagnosticArray`, every `diagnostics_period`):
 frames received / published / dropped (no TF or undecodable), output rate, processing
 time, ego status/velocity, RANSAC inlier ratio, mean points per
@@ -120,10 +127,10 @@ v_r_comp = v_r + sign * (u · v_s)          # = v_r + (v_x cos az + v_y sin az) 
 * If no estimate is available the last good one is reused for `hold_time`; after that
   `v_r_comp` is NaN, `is_static` is 0 and diagnostics report `ego_status: invalid`.
 
-**Caveat:** the bags are stationary, so the Doppler sign convention of this radar
-(`sign`), and `odom` mode, could only be verified with synthetic data (unit tests). RANSAC
-mode is self-consistent regardless of `sign`; check `sign` once a moving bag with
-odometry is available (the cross-check warning will tell you).
+**Checked on a driving bag (studentProject4):** the RANSAC estimate (`/radar/ego_velocity`)
+points forward and matches the vehicle odometry (`/sd_current_twist`) to 0.04 m/s rms
+(+0.016 m/s mean, 0.004 m/s at standstill, no time offset), so `sign: 1.0` is right. `odom`
+mode is still only tested with synthetic data (unit tests).
 
 ## Parameters
 
@@ -137,6 +144,7 @@ All parameters live in `config/radar_preprocessing.yaml`.
 | `output_topic` | `/processed/radar` | filtered output cloud |
 | `diagnostics_topic` | `/radar/diagnostics` | DiagnosticArray output |
 | `diagnostics_period` | `1.0` | [s] diagnostics publish / log period |
+| `ego_velocity_topic` | `/radar/ego_velocity` | sensor velocity per frame (TwistStamped); `''` = not published |
 | `fields.x`, `.y`, `.z` | `x`, `y`, `z` | Cartesian position fields (sensor frame) |
 | `fields.velocity` | `v` | radial velocity field |
 | `fields.range` | `r` | range field; `''` = compute from x, y, z |

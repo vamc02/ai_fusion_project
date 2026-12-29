@@ -1,0 +1,71 @@
+kiss_icp:
+  ros__parameters:
+    # The raw cloud: all 128 beams, organized 128 x 512. /processed/lidar is voxel-averaged
+    # and its stamp is already shifted, so it is not used here.
+    input_topic: /velodyne/points_raw
+    odom_topic: /odometry/kiss_icp
+    path_topic: /odometry/kiss_icp/path
+    keypoints_topic: /odometry/kiss_icp/keypoints
+    odom_frame: kiss_icp_odom         # starts where the lidar is at the first scan
+    child_frame: ''                   # '' = the cloud's frame (velodyne)
+    publish_tf: false                 # kiss_icp_odom -> velodyne; off: tracking publishes
+                                      # odom -> velodyne, and a frame has one parent
+    publish_keypoints: false          # registered points in kiss_icp_odom (alignment check in RViz)
+    path_length: 3000                 # poses kept in the path (0 = all)
+    log_period: 1.0                   # [s]
+    # auto: reliable if the cloud's publisher is (ros2 bag play: every scan arrives), else best
+    # effort (matches any publisher, but drops a 1.3 MB cloud when a UDP fragment is lost)
+    qos_reliability: auto             # auto | reliable | best_effort
+
+    # [s] added to the header stamp: the same value as lidar_preprocessing's stamp_offset, so
+    # the odometry is on the clock of /processed/lidar and the fused detections. The launch
+    # file's stamp_offset argument overrides it (0.0 for studentProject3 and 4).
+    stamp_offset: 1775644925.355
+
+    # Deskewing (none | column | field). Off: with deskewing KISS-ICP rings for ~3 s after every
+    # quick change of yaw rate (see the README). column: point time from the column of the
+    # organized cloud; field: from a per-point time field (time_field * time_scale = seconds).
+    scan_time: none
+    scan_period: 0.1                  # [s] one sweep (10 Hz)
+    time_field: t
+    time_scale: 1.0e-9
+
+    fields:                           # quoted: YAML 1.1 parses a bare  y  as true
+      x: 'x'
+      y: 'y'
+      z: 'z'
+
+    kiss:
+      max_range: 100.0                # [m]
+      min_range: 2.0                  # [m] closer points are the vehicle itself
+      voxel_size: 0.5                 # [m] 1.0 halves the time (~25 ms) and doubles the noise
+      max_points_per_voxel: 20
+      initial_threshold: 2.0          # [m] ICP correspondence distance before it adapts
+      min_motion_th: 0.1              # [m]
+      max_num_iterations: 100         # ~5 ms each; most scans converge in 10 - 20
+      convergence_criterion: 0.0001
+      max_num_threads: 0              # 0 = all cores
+
+    # A scan that fails one of these is not used: the pose is predicted with the last good
+    # velocity, the scan stays out of the map, and its covariance is reject_variance.
+    # Overlap = share of the registration points within overlap_distance of the last good
+    # scan after alignment: 98 - 99 % normally on this sensor's frames, >= 90 % in hard turns.
+    checks:
+      min_points: 500                 # registration points after voxelization
+      max_speed: 20.0                 # [m/s]
+      max_yaw_rate: 1.5               # [rad/s]
+      max_accel: 15.0                 # [m/s^2] change of velocity since the last good scan
+      accel_margin: 0.5               # [m/s] always allowed on top (noise)
+      retry_overlap: 0.9              # below (or a failed check): registered again, wide threshold;
+                                      # if still below, used with a larger covariance
+      retry_iterations: 50            # ICP iterations of that second registration
+      min_overlap: 0.7                # below: a bad alignment, not used
+      overlap_distance: 0.0           # [m] 0 = 2 * kiss.voxel_size
+      max_lost_time: 1.0              # [s] not used for this long: the map is restarted
+
+    # 1-sigma noise of a good estimate, for the twist covariance; the pose covariance is its
+    # random walk. From simulated driving on this sensor's frames; tune on real data.
+    covariance:
+      linear_std: 0.2                 # [m/s]
+      angular_std: 0.01               # [rad/s]
+      reject_variance: 1.0e6

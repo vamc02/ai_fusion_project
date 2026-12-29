@@ -1,0 +1,12 @@
+ego_odometry:
+  ros__parameters:
+    # Mean of the two twists at the primary's times (the secondary interpolated). No checks.
+    primary_topic: /odometry/radar_imu
+    primary_delay: 0.0                # [s] its twist belongs to its stamp
+    secondary_topic: /odometry/fast_lio
+    secondary_delay: 0.05             # [s] mean over the last scan: half a scan before the stamp
+    odom_topic: /ego/odom
+    path_topic: /ego/path
+    odom_frame: ego_odom              # starts where the lidar is at the first output
+    child_frame: velodyne
+    path_length: 3000                 # poses kept in the path (0 = all)

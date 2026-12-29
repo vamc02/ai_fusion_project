@@ -7,9 +7,14 @@ Each sensor is preprocessed by its own node, and detectors read the processed to
 /velodyne/points_raw --> lidar_preprocessing --> /processed/lidar --> pointpillars_ros --> /pointpillars/detections
                                                                   --> centerpoint_ros  --> /centerpoint/detections
 /PointCloudDetection --> radar_preprocessing --> /processed/radar --> late_fusion (velocity)
-/blackfly_s/cam0/image_rectified --> camera_preprocessing --> /processed/camera --> yolo_ros --> /yolo/detections
+/blackfly_s/cam0/image_rectified --> yolo_ros --> /yolo/detections
 
 /pointpillars/detections + /yolo/detections + /processed/radar --> late_fusion --> /fusion/detections
+/fusion/detections + /ego/odom --> tracking --> /tracking/tracks
+/radar/ego_velocity + /velodyne/imu --> odometry (radar_imu) --> /odometry/radar_imu
+/velodyne/points_raw                --> odometry (kiss_icp)  --> /odometry/kiss_icp (off; comparison only)
+/velodyne/points_raw + /velodyne/imu --> odometry (fast_lio) --> /odometry/fast_lio
+/odometry/radar_imu + /odometry/fast_lio --> odometry (ego_odometry, average) --> /ego/odom
 ```
 
 ## Layout
@@ -27,12 +32,16 @@ ws/config/
 ws/src/
   lidar_preprocessing/     non-return removal, ring or voxel downsampling
   radar_preprocessing/     crop, quality filter, Doppler ego-compensation, TF
-  camera_preprocessing/    letterbox to 640x640 for YOLO
   preprocessing_bringup/   one launch file for all preprocessing nodes
   pointpillars_ros/        KITTI-pretrained PointPillars: car, person and cyclist 3D boxes
   centerpoint_ros/         nuScenes-pretrained CenterPoint: 10 classes of 3D boxes with velocity
-  yolo_ros/                COCO-pretrained YOLO11m: 2D boxes on the camera, temporal filter
+  yolo_ros/                COCO-pretrained YOLO11m: 2D boxes on the camera, rule-based cyclist
   late_fusion/             pairs the 3D and 2D boxes into one list of objects, with radar velocity
+  tracking/                multi-object tracking of the fused objects: IDs, velocity, voted class
+  odometry/                ego-motion odometry from three sources, as nav_msgs/Odometry:
+    odometry/              radar + IMU, KISS-ICP (lidar), the FAST-LIO adapter, /ego/odom; ego.py
+    fast_lio/              FAST-LIO2 (lidar + IMU), vendored from hku-mars (GPL-2.0)
+    livox_ros_driver2/     only Livox's message definitions, which FAST-LIO needs to build
 ```
 
 Not in git: `ws/build`, `ws/install`, `ws/log` (made by colcon), `ws/models` (downloaded),
@@ -66,8 +75,8 @@ scripts/tmux.sh            # or: scripts/tmux.sh studentProject1
 scripts/tmux.sh stop       # close everything
 ```
 
-This opens six panes with the commands already typed in. Click a pane and press Enter, in order
-from 1 to 6. Wait until PointPillars and YOLO have loaded (about 15 s) before starting the bag.
+This opens eight panes with the commands already typed in. Click a pane and press Enter, in order
+from 1 to 8. Wait until PointPillars and YOLO have loaded (about 15 s) before starting the bag.
 
 ### By hand
 
@@ -93,8 +102,10 @@ ros2 launch yolo_ros yolo.launch.py                      # wait for the model to
 ros2 launch centerpoint_ros centerpoint.launch.py         # optional, instead of or with PointPillars
 ros2 launch preprocessing_bringup preprocessing.launch.py
 ros2 launch late_fusion late_fusion.launch.py
+ros2 launch odometry odometry.launch.py                 # ego odometry (/ego/odom) for tracking
+ros2 launch tracking tracking.launch.py
 ros2 bag play /bags/studentProject --clock --topics /PointCloudDetection /tf_static \
-  /velodyne/points_raw /blackfly_s/cam0/image_rectified
+  /velodyne/points_raw /blackfly_s/cam0/image_rectified /velodyne/imu /sd_current_twist
 rviz2 -d config/ai_fusion.rviz --ros-args -p use_sim_time:=true
 ```
 

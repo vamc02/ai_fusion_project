@@ -1,0 +1,68 @@
+# FAST-LIO (node fast_lio, package fast_lio) and its adapter (node fast_lio_adapter).
+fast_lio:
+  ros__parameters:
+    feature_extract_enable: false
+    point_filter_num: 3               # use every 3rd point
+    max_iteration: 3                  # iterated EKF iterations per scan
+    filter_size_surf: 0.5             # [m] voxel size of the scan
+    filter_size_map: 0.5              # [m] voxel size of the map
+    cube_side_length: 1000.0          # [m] local map kept around the vehicle
+    runtime_pos_log_enable: false
+    map_file_path: /tmp/fast_lio.pcd
+    # Reliable for ros2 bag play (offers reliable): best effort lost 60 % of the clouds while
+    # KISS-ICP kept the CPU busy. A live lidar driver publishes best effort: set best_effort.
+    qos_overrides:
+      /velodyne/points_raw:
+        subscription:
+          reliability: reliable
+          depth: 10
+    common:
+      lid_topic: /velodyne/points_raw
+      imu_topic: /velodyne/imu
+      time_sync_en: false             # lidar and IMU are in one sensor (Ouster): same clock
+      time_offset_lidar_to_imu: 0.0
+    preprocess:
+      lidar_type: 3                   # Ouster (this sensor: 128 x 512, per-point time t)
+      scan_line: 128
+      timestamp_unit: 3               # t in nanoseconds
+      blind: 2.0                      # [m] closer points are the vehicle (as KISS-ICP's min_range)
+    mapping:
+      acc_cov: 0.1
+      gyr_cov: 0.1
+      b_acc_cov: 0.0001
+      b_gyr_cov: 0.0001
+      fov_degree: 360.0
+      det_range: 100.0                # [m]
+      extrinsic_est_en: false
+      extrinsic_T: [0.0, 0.0, 0.0]    # IMU in the lidar frame: tf_static velodyne -> os_imu is identity
+      extrinsic_R: [1.0, 0.0, 0.0,
+                    0.0, 1.0, 0.0,
+                    0.0, 0.0, 1.0]
+    publish:
+      path_en: false                  # the adapter publishes the path
+      scan_publish_en: false          # registered clouds: true to see the map in RViz (CPU)
+      dense_publish_en: false
+      scan_bodyframe_pub_en: false
+    pcd_save:
+      pcd_save_en: false
+      interval: -1
+
+fast_lio_adapter:
+  ros__parameters:
+    input_topic: /fast_lio/odometry   # FAST-LIO's /Odometry, remapped in fast_lio.launch.py
+    odom_topic: /odometry/fast_lio
+    path_topic: /odometry/fast_lio/path
+    odom_frame: fast_lio_odom
+    child_frame: velodyne
+    # [s] added to the stamps (FAST-LIO keeps the lidar's clock): the same value as
+    # lidar_preprocessing's; the launch file's stamp_offset argument overrides it (0.0 for
+    # studentProject3 and 4).
+    stamp_offset: 1775644925.355
+    path_length: 3000
+    checks:
+      max_speed: 20.0                 # [m/s] faster: implausible, reject_variance
+      max_yaw_rate: 1.5               # [rad/s]
+    covariance:                       # 1-sigma noise of the twist (studentProject4: 0.04 m/s rms)
+      linear_std: 0.05                # [m/s]
+      angular_std: 0.005              # [rad/s]
+      reject_variance: 1.0e6

@@ -17,7 +17,8 @@ SCRIPTS="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 SESSION=fusion
 export IMAGE="${IMAGE:-ai_fusion:amd64}"
 export BAGS="${BAGS:-$HOME/rosbags}"
-# Overrides lidar_preprocessing's stamp_offset when set (0 for studentProject3 and 4).
+# Overrides lidar_preprocessing's and the odometry's stamp_offset when set (0 for
+# studentProject3 and 4).
 STAMP_OFFSET="${STAMP_OFFSET:-}"
 
 open_session() {
@@ -54,14 +55,17 @@ if [ -n "$running" ]; then
     exit 1
 fi
 
-TITLES=("1 PointPillars" "2 YOLO" "3 preprocessing" "4 fusion" "5 RViz" "6 bag (last)")
+TITLES=("1 PointPillars" "2 YOLO" "3 preprocessing" "4 fusion" "5 odometry" "6 tracking"
+        "7 RViz" "8 bag (last)")
 COMMANDS=(
     "ros2 launch pointpillars_ros pointpillars.launch.py"
     "ros2 launch yolo_ros yolo.launch.py"
     "ros2 launch preprocessing_bringup preprocessing.launch.py${STAMP_OFFSET:+ lidar_stamp_offset:=$STAMP_OFFSET}"
     "ros2 launch late_fusion late_fusion.launch.py"
+    "ros2 launch odometry odometry.launch.py${STAMP_OFFSET:+ stamp_offset:=$STAMP_OFFSET}"
+    "ros2 launch tracking tracking.launch.py"
     "rviz2 -d config/ai_fusion.rviz --ros-args -p use_sim_time:=true"
-    "ros2 bag play /bags/$BAG --clock --topics /PointCloudDetection /tf_static /velodyne/points_raw /blackfly_s/cam0/image_rectified"
+    "ros2 bag play /bags/$BAG --clock --topics /PointCloudDetection /tf_static /velodyne/points_raw /blackfly_s/cam0/image_rectified /velodyne/imu /sd_current_twist"
 )
 
 # A shell in the container with ROS and the workspace already sourced.

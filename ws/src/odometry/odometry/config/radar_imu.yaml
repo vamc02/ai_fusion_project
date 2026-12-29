@@ -1,0 +1,25 @@
+radar_imu:
+  ros__parameters:
+    radar_topic: /radar/ego_velocity  # radar_preprocessing: the radar's own velocity (Doppler)
+    imu_topic: /velodyne/imu          # gyroscope z: yaw rate
+    odom_topic: /odometry/radar_imu
+    path_topic: /odometry/radar_imu/path
+    odom_frame: radar_imu_odom        # starts where the lidar is at the first message
+    lidar_frame: velodyne             # the odometry is of this frame's origin
+    radar_frame: radar                # TF frame of the radar (mounting)
+    # [s] added to the IMU stamps: the IMU is on the lidar's clock, the radar on Unix time. The
+    # same value as lidar_preprocessing's stamp_offset; the launch file's stamp_offset argument
+    # overrides it (0.0 for studentProject3 and 4).
+    imu_stamp_offset: 1775644925.355
+    imu_timeout: 0.5                  # [s] older IMU data: the yaw rate is not trusted
+    # [s] radar messages are stamped this much after the moment they show (receive time)
+    delay: 0.12
+    stationary_speed: 0.05            # [m/s] below this the gyro offset is learned
+    bias_time_constant: 60.0          # [s] gyro offset = mean over all standstill, up to this long
+    gyro_bias: 0.0                    # [rad/s] starting value of the gyro offset
+    path_length: 3000                 # poses kept in the path (0 = all)
+    # 1-sigma noise of the twist (studentProject4: radar speed vs vehicle odometry 0.04 m/s rms)
+    covariance:
+      linear_std: 0.05                # [m/s]
+      angular_std: 0.003              # [rad/s]
+      reject_variance: 1.0e6          # yaw rate without a recent IMU sample
