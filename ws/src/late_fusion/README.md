@@ -1,13 +1,17 @@
 # late_fusion
 
-ROS 2 Humble node that combines PointPillars' 3D boxes with YOLO's 2D boxes into one list of
-cars, people and cyclists, and gives each object a velocity from the radar.
+Combines PointPillars' 3D boxes and YOLO's 2D boxes into one list of cars, people and
+cyclists, each with a velocity from the radar.
 
-```
-/pointpillars/detections --+
-/yolo/detections ----------+
-/processed/lidar ----------+--> late_fusion --> /fusion/detections, /fusion/markers
-/processed/radar ----------+
+```mermaid
+flowchart LR
+  pp(["/pointpillars/detections<br/>Detection3DArray"]) --> node["late_fusion"]
+  yolo(["/yolo/detections<br/>Detection2DArray"]) --> node
+  lidar(["/processed/lidar<br/>PointCloud2"]) --> node
+  radar(["/processed/radar<br/>PointCloud2"]) --> node
+  tf(["/tf_static"]) --> node
+  node --> det(["/fusion/detections<br/>Detection3DArray"])
+  node --> mk(["/fusion/markers<br/>MarkerArray"])
 ```
 
 For every lidar frame:
@@ -26,7 +30,7 @@ For every lidar frame:
 
 4. Give each object a velocity from the radar points inside its box (see below).
 
-There is no tracking yet. Trucks and buses from YOLO count as `car`.
+Tracking over frames is done by `tracking`. Trucks and buses from YOLO count as `car`.
 
 ## Cyclists
 

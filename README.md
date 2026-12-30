@@ -1,21 +1,62 @@
 # ai_fusion_project
 
-ROS 2 Humble lidar and radar perception for a lidar/camera/radar late-fusion pipeline.
-Each sensor is preprocessed by its own node, and detectors read the processed topics:
+Lidar, camera and radar perception in ROS 2 Humble: objects are detected in the lidar and the
+camera, fused into one list with a radar velocity, and tracked over time using the vehicle's own
+motion from odometry.
 
-```
-/velodyne/points_raw --> lidar_preprocessing --> /processed/lidar --> pointpillars_ros --> /pointpillars/detections
-                                                                  --> centerpoint_ros  --> /centerpoint/detections
-/PointCloudDetection --> radar_preprocessing --> /processed/radar --> late_fusion (velocity)
-/blackfly_s/cam0/image_rectified --> yolo_ros --> /yolo/detections
+```mermaid
+flowchart TD
+  classDef off stroke-dasharray: 5 4
 
-/pointpillars/detections + /yolo/detections + /processed/radar --> late_fusion --> /fusion/detections
-/fusion/detections + /ego/odom --> tracking --> /tracking/tracks
-/radar/ego_velocity + /velodyne/imu --> odometry (radar_imu) --> /odometry/radar_imu
-/velodyne/points_raw                --> odometry (kiss_icp)  --> /odometry/kiss_icp (off; comparison only)
-/velodyne/points_raw + /velodyne/imu --> odometry (fast_lio) --> /odometry/fast_lio
-/odometry/radar_imu + /odometry/fast_lio --> odometry (ego_odometry, average) --> /ego/odom
+  subgraph bag["rosbag: sensors"]
+    direction LR
+    raw(["/velodyne/points_raw"])
+    imu(["/velodyne/imu"])
+    rad(["/PointCloudDetection"])
+    cam(["/blackfly_s/cam0/image_rectified"])
+  end
+
+  raw --> lp["lidar_preprocessing"]
+  rad --> rp["radar_preprocessing"]
+  lp --> plidar(["/processed/lidar"])
+  rp --> prad(["/processed/radar"])
+  rp --> egov(["/radar/ego_velocity"])
+
+  plidar --> pp["pointpillars<br/>pointpillars_ros"]
+  plidar -.-> cp["centerpoint<br/>centerpoint_ros, optional"]:::off
+  cam --> yolo["yolo<br/>yolo_ros"]
+  pp --> ppd(["/pointpillars/detections"])
+  yolo --> yd(["/yolo/detections"])
+
+  subgraph odo["odometry"]
+    ri["radar_imu"]
+    fl["fast_lio"]
+    fa["fast_lio_adapter"]
+    eo["ego_odometry"]
+    fl --> flo(["/fast_lio/odometry"]) --> fa
+    ri --> ori(["/odometry/radar_imu"]) --> eo
+    fa --> ofl(["/odometry/fast_lio"]) --> eo
+  end
+  egov --> ri
+  imu --> ri
+  raw --> fl
+  imu --> fl
+  eo --> ego(["/ego/odom"])
+
+  ppd --> lf["late_fusion"]
+  yd --> lf
+  plidar --> lf
+  prad --> lf
+  lf --> fd(["/fusion/detections"])
+
+  fd --> tr["tracking"]
+  ego --> tr
+  tr --> tt(["/tracking/tracks"])
 ```
+
+Rounded boxes are topics, square boxes are nodes (with their package where its name differs).
+Dashed is optional and off by default. RViz markers, paths, `/tf_static` and the KISS-ICP
+odometry (off, see `ws/src/odometry/odometry`) are left out.
 
 ## Layout
 

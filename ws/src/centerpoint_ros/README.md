@@ -1,11 +1,14 @@
 # centerpoint_ros
 
-ROS 2 Humble node that detects 10 classes of objects, with their velocity, in a lidar cloud
-with OpenPCDet's nuScenes-pretrained CenterPoint (CenterPoint-PointPillar, 0.2 m pillars).
+Detects 10 classes of objects, with their velocity, in the lidar cloud with OpenPCDet's
+nuScenes-pretrained CenterPoint (CenterPoint-PointPillar, 0.2 m pillars). An alternative to
+`pointpillars_ros`; `late_fusion` uses PointPillars.
 
-```
-/processed/lidar --> turn 90°, z shift, intensity 0-255, stack 4 earlier clouds --> CenterPoint --> /centerpoint/detections
-                                                                                                --> /centerpoint/markers
+```mermaid
+flowchart LR
+  in(["/processed/lidar<br/>PointCloud2"]) --> node["centerpoint<br/>turn 90°, z shift, intensity 0-255,<br/>stack 4 earlier clouds,<br/>CenterPoint on the GPU"]
+  node --> det(["/centerpoint/detections<br/>Detection3DArray"])
+  node --> mk(["/centerpoint/markers<br/>MarkerArray"])
 ```
 
 It reads the output of `lidar_preprocessing`, which removes non-returns and downsamples.

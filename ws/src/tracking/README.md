@@ -1,15 +1,19 @@
 # tracking
 
-ROS 2 Humble node for multi-object tracking (MOT) of the late-fusion objects. It links the
-fused boxes of consecutive frames into tracks, so every object gets a stable ID, a smoothed box,
-a velocity and a class that does not flicker from frame to frame.
+Tracks the fused objects over time, so every object gets a stable ID, a smoothed box, a
+velocity and a class that does not flicker from frame to frame.
 
+```mermaid
+flowchart LR
+  det(["/fusion/detections<br/>Detection3DArray"]) --> node["tracking"]
+  ego(["/ego/odom<br/>Odometry"]) --> node
+  alt(["/radar/ego_velocity + /velodyne/imu,<br/>or /sd_current_twist"]) -.->|ego.source| node
+  node --> tracks(["/tracking/tracks<br/>Detection3DArray, id = track ID"])
+  node --> mk(["/tracking/markers<br/>MarkerArray"])
+  node --> tf(["/tf<br/>odom -> velodyne"])
 ```
-/fusion/detections ──┐
-/radar/ego_velocity ─┼──► tracking ──► /tracking/tracks   (Detection3DArray, id = track ID)
-/velodyne/imu ───────┘                  /tracking/markers  (RViz: boxes, IDs, arrows, trails)
-                                        TF odom -> velodyne
-```
+
+The dashed input is used instead of `/ego/odom` when `ego.source` is `radar_imu` or `twist`.
 
 It is online tracking by detection, in 3D, in the same family as AB3DMOT: a Kalman filter per
 object, Hungarian matching, and rules for starting and ending tracks.

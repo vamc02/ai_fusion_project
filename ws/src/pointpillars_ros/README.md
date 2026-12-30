@@ -1,11 +1,13 @@
 # pointpillars_ros
 
-ROS 2 Humble node that detects cars and people in a lidar cloud with OpenPCDet's
-KITTI-pretrained PointPillars model.
+Detects cars, people and cyclists in the lidar cloud with OpenPCDet's KITTI-pretrained
+PointPillars.
 
-```
-/processed/lidar --> z shift, intensity scale --> PointPillars --> /pointpillars/detections
-                                                               --> /pointpillars/markers
+```mermaid
+flowchart LR
+  in(["/processed/lidar<br/>PointCloud2"]) --> node["pointpillars<br/>z shift, intensity scale,<br/>PointPillars on the GPU"]
+  node --> det(["/pointpillars/detections<br/>Detection3DArray"])
+  node --> mk(["/pointpillars/markers<br/>MarkerArray"])
 ```
 
 It reads the output of `lidar_preprocessing`, which removes non-returns and downsamples.

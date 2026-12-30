@@ -1,13 +1,13 @@
 # yolo_ros
 
-ROS 2 Humble node that runs COCO-pretrained YOLO11m on the front-camera image, adds a
-rule-based `cyclist` class, and publishes 2D boxes for the late-fusion pipeline.
+Finds objects in the front-camera image with COCO-pretrained YOLO11m, adds a rule-based
+`cyclist` class and publishes 2D boxes for `late_fusion`.
 
-```
-/blackfly_s/cam0/image_rectified --> 1. YOLO11m (full 1920x1216 input, FP16, 80 COCO classes)
-   (1920x1200, from the bag)          2. cyclist rule (person riding a bicycle -> cyclist)
-                                       3. confidence >= 0.6        --> /yolo/detections
-                                       4. boxes in 1920x1200 pixels --> /yolo/image
+```mermaid
+flowchart LR
+  in(["/blackfly_s/cam0/image_rectified<br/>Image, 1920 x 1200"]) --> node["yolo<br/>1. YOLO11m, 1920 x 1216 input, FP16<br/>2. cyclist rule<br/>3. confidence >= 0.6"]
+  node --> det(["/yolo/detections<br/>Detection2DArray"])
+  node --> img(["/yolo/image<br/>Image with the boxes"])
 ```
 
 There is no camera preprocessing node: the whole bag image (not cropped, not undistorted

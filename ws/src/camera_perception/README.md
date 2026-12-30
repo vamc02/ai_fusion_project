@@ -3,11 +3,11 @@
 Front-camera YOLO11m object detection for the late-fusion pipeline, run on the
 **full-resolution 1920x1200 frames**: no resizing to 640, no cropping, no preprocessing node.
 
-```
-/blackfly_s/cam0/image_rectified --> yolo_detector --> /yolo/detections
- (1920x1200)       (YOLO11m, imgsz 1920,     --> /yolo/image
-                    80 COCO classes, conf 0.6,
-                    + rule-based 'cyclist')
+```mermaid
+flowchart LR
+  in(["/blackfly_s/cam0/image_rectified<br/>1920 x 1200"]) --> node["yolo_detector<br/>YOLO11m, imgsz 1920,<br/>80 COCO classes, conf 0.6,<br/>rule-based cyclist"]
+  node --> det(["/yolo/detections"])
+  node --> img(["/yolo/image"])
 ```
 
 ## Nodes

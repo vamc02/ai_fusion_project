@@ -1,10 +1,11 @@
 # lidar_preprocessing
 
-ROS 2 Humble node that cleans and optionally downsamples a lidar cloud, so detectors and
-other consumers read `/processed/lidar` instead of the raw sensor topic.
+Cleans the raw lidar cloud and downsamples it, so every detector reads the same `/processed/lidar`.
 
-```
-/velodyne/points_raw --> 1. remove non-returns --> 2. downsample (none | ring | voxel) --> 3. correct the time stamp --> /processed/lidar
+```mermaid
+flowchart LR
+  raw(["/velodyne/points_raw<br/>PointCloud2, 128 x 512"]) --> node["lidar_preprocessing<br/>1. remove non-returns<br/>2. downsample: voxel 0.2 m<br/>3. correct the stamp"]
+  node --> out(["/processed/lidar<br/>PointCloud2: x y z intensity"])
 ```
 
 Model-specific changes, such as PointPillars' height shift and intensity scaling, stay in

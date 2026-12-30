@@ -1,14 +1,19 @@
 # radar_preprocessing
 
-ROS 2 Humble (Python) radar preprocessing node for a lidar + camera + radar late-fusion
-pipeline. Lidar/camera provide 3D boxes and class IDs; radar points inside each box are
-used downstream to estimate object velocity. This node only prepares the radar points:
+Prepares the radar detections for fusion and odometry: crop, quality filter, Doppler
+ego-compensation and transform into the lidar frame.
 
+```mermaid
+flowchart LR
+  in(["/PointCloudDetection<br/>PointCloud2, 20 Hz"]) --> node["radar_preprocessing<br/>1. crop: range, azimuth, z<br/>2. quality: RCS, flags, speed<br/>3. Doppler ego-compensation, is_static<br/>4. transform to velodyne"]
+  tf(["/tf_static"]) --> node
+  node --> out(["/processed/radar<br/>PointCloud2, lidar frame"])
+  node --> ego(["/radar/ego_velocity<br/>TwistStamped"])
+  node --> diag(["/radar/diagnostics<br/>DiagnosticArray"])
 ```
-/PointCloudDetection ──► 1. crop ──► 2. quality ──► 3. Doppler ego-compensation ──► 4. TF ──► /processed/radar
-                         range/az/z   RCS(r), flags,  RANSAC or odom, is_static       target    (header stamp
-                                      |v| gate                                         frame      preserved)
-```
+
+`late_fusion` uses the radar points inside each box to give the object a velocity, and
+`odometry` uses the radar's own velocity.
 
 Static points are **labelled** (`is_static`), never removed. No clustering or temporal
 filtering is done; box gating downstream handles association.

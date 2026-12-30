@@ -1,16 +1,26 @@
 # odometry
 
-ROS 2 Humble odometry of the vehicle (pose and velocity of the lidar) from independent
-sources, each published as `nav_msgs/Odometry` in the same form, and one ego odometry for
-`tracking` on `/ego/odom`: the average of radar + IMU and FAST-LIO.
+Estimates the vehicle's motion (pose and velocity of the lidar) from radar + IMU and from
+FAST-LIO, and publishes their average on `/ego/odom` for `tracking`.
 
+```mermaid
+flowchart LR
+  egov(["/radar/ego_velocity"]) --> ri["radar_imu"]
+  imu(["/velodyne/imu"]) --> ri
+  raw(["/velodyne/points_raw"]) --> fl["fast_lio (C++)"]
+  imu --> fl
+  fl --> flo(["/fast_lio/odometry"]) --> fa["fast_lio_adapter"]
+  ri --> ori(["/odometry/radar_imu<br/>+ /path"])
+  fa --> ofl(["/odometry/fast_lio<br/>+ /path"])
+  ori --> eo["ego_odometry<br/>average"]
+  ofl --> eo
+  eo --> ego(["/ego/odom<br/>+ /ego/path"])
+  raw -.-> ki["kiss_icp<br/>off"]
+  ki -.-> oki(["/odometry/kiss_icp<br/>+ /path, /keypoints"])
 ```
-/radar/ego_velocity + /velodyne/imu ──► radar_imu_node   ──► /odometry/radar_imu   (+ /path)
-/velodyne/points_raw                ──► kiss_icp_node    ──► /odometry/kiss_icp    (+ /path, /keypoints)
-/velodyne/points_raw + /velodyne/imu ──► fast_lio (C++) ──► fast_lio_adapter ──► /odometry/fast_lio (+ /path)
 
-/odometry/radar_imu + /odometry/fast_lio ──► ego_odometry ──► /ego/odom (+ /ego/path) ──► tracking
-```
+All odometry topics are `nav_msgs/Odometry` in the same form. KISS-ICP (dashed) is off by
+default and kept for comparison.
 
 | Source | Sensors | Method | Code |
 |---|---|---|---|
