@@ -13,10 +13,21 @@ if ! docker info >/dev/null 2>&1; then
 fi
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-IMAGE="${IMAGE:-ai_fusion:amd64}"
+IMAGE="${IMAGE:-ai_fusion:$([ "$(uname -m)" = aarch64 ] && echo jetson || echo amd64)}"
 BAGS="${BAGS:-$HOME/rosbags}"
 
-args=(--rm --gpus all -u "$(id -u):$(id -g)" -e HOME=/tmp
+if [ "$(uname -m)" = aarch64 ]; then
+    # Jetson: the GPU comes from the nvidia runtime, and its devices belong to these groups.
+    gpu=(--runtime nvidia)
+    for group in video render; do
+        gid="$(getent group "$group" | cut -d: -f3)"
+        [ -n "$gid" ] && gpu+=(--group-add "$gid")
+    done
+else
+    gpu=(--gpus all)
+fi
+
+args=(--rm "${gpu[@]}" -u "$(id -u):$(id -g)" -e HOME=/tmp
       -v "$ROOT/ws:/ws" -v "$BAGS:/bags:ro" -w /ws)
 if [ -n "${DISPLAY:-}" ]; then
     xhost +local: >/dev/null 2>&1 || true

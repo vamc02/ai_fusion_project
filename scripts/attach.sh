@@ -10,7 +10,7 @@ if ! docker info >/dev/null 2>&1; then
     exec sg docker -c "$(printf '%q ' "$0" "$@")"
 fi
 
-IMAGE="${IMAGE:-ai_fusion:amd64}"
+IMAGE="${IMAGE:-ai_fusion:$([ "$(uname -m)" = aarch64 ] && echo jetson || echo amd64)}"
 CONTAINER="$(docker ps -q --filter "ancestor=$IMAGE" | head -1)"
 if [ -z "$CONTAINER" ]; then
     echo "No running $IMAGE container. Start one with scripts/run_container.sh" >&2

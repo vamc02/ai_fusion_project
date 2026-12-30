@@ -64,6 +64,8 @@ odometry (off, see `ws/src/odometry/odometry`) are left out.
 docker/
   Dockerfile_amd64         ROS 2 Humble + CUDA 12.4 + PyTorch + OpenPCDet + YOLO, for x86_64
                            PCs with an NVIDIA GPU (image: ai_fusion:amd64, runs every node)
+  Dockerfile_jetson        the same nodes on CUDA 12.2 + PyTorch 2.2, for a Jetson Orin on
+                           JetPack 6.0 (image: ai_fusion:jetson)
 scripts/
   run_container.sh         start a container with the workspace, bags, GPU and X11
   attach.sh                open another shell in that container
@@ -93,7 +95,8 @@ and the bags, which live in `~/rosbags`.
 ROS only runs inside Docker. From the repository root:
 
 ```bash
-docker build -f docker/Dockerfile_amd64 -t ai_fusion:amd64 docker
+docker build -f docker/Dockerfile_amd64 -t ai_fusion:amd64 docker      # x86_64 PC
+docker build -f docker/Dockerfile_jetson -t ai_fusion:jetson docker    # Jetson Orin
 
 # PointPillars checkpoint from OpenPCDet's model zoo (KITTI, non-commercial licence)
 mkdir -p ws/models
@@ -154,6 +157,8 @@ Each package's README has its parameters and outputs.
 
 ## Notes
 
+- The scripts pick `ai_fusion:jetson` on ARM and `ai_fusion:amd64` elsewhere; set `IMAGE` to
+  override. If the bags are not in `~/rosbags`, set `BAGS=/path/to/rosbags`.
 - Build as your own user (the scripts do), or `ws/install` ends up owned by root.
 - A container that has been running across laptop sleeps can lose the GPU
   (`nvidia-smi` says "Failed to initialize NVML"). Start a new container.

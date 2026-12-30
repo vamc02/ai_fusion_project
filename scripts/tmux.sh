@@ -15,7 +15,7 @@ fi
 
 SCRIPTS="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 SESSION=fusion
-export IMAGE="${IMAGE:-ai_fusion:amd64}"
+export IMAGE="${IMAGE:-ai_fusion:$([ "$(uname -m)" = aarch64 ] && echo jetson || echo amd64)}"
 export BAGS="${BAGS:-$HOME/rosbags}"
 # Overrides lidar_preprocessing's and the odometry's stamp_offset when set (0 for
 # studentProject3 and 4).
