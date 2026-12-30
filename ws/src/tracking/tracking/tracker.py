@@ -4,6 +4,12 @@ Tracking by detection: every frame, the existing tracks are predicted to the fra
 matched to the new detections (Hungarian, on Mahalanobis distance) and updated with them.
 Unmatched detections start new tracks; tracks that are not seen for a while are deleted.
 
+A track is shown after ``min_hits`` matches and only then gets its ID (1, 2, 3, ...), so
+candidates that never show use none. A shown track that is not seen is still shown for
+``max_coast``, then hidden but kept for ``keep_time``: an object that the detector misses for
+a few frames (often at range, or standing objects detected in half the frames) gets its old ID
+back when it is seen again, instead of a new one.
+
 Everything is in a fixed world frame (the node removes the vehicle's own motion first), so a
 parked car stands still. Per track:
 
@@ -54,9 +60,14 @@ class Params:
     init_speed_std: dict = field(default_factory=lambda: {'car': 5.0, 'cyclist': 4.0,
                                                           'person': 2.0})
     gate: float = 9.21              # Mahalanobis^2 gate (chi^2, 2 dof, 99 %)
-    min_hits: int = 2               # hits before a track is shown
+    # [m] for matching, a track's position uncertainty is capped at this: it grows while the
+    # track is not seen, and without a cap a track unseen for seconds would take detections of
+    # other objects metres away. 0 = no cap.
+    gate_max_std: float = 1.0
+    min_hits: int = 3               # hits before a track is shown (and gets its ID)
     tentative_max_misses: int = 1   # a new track is dropped after this many misses in a row
-    max_coast: float = 0.5          # [s] a shown track is kept this long without a match
+    max_coast: float = 0.5          # [s] a shown track is still shown this long without a match
+    keep_time: float = 3.0          # [s] then kept (hidden) this long, to be matched again
     new_track_min_distance: float = 1.0   # [m] no new track this close to an existing one
     merge_distance: float = 0.5     # [m] two shown tracks closer than this are one object
     vote_half_life: float = 1.0     # [s] class votes halve in this time
@@ -78,8 +89,8 @@ def process_noise(dt, accel_std):
 
 
 class Track:
-    def __init__(self, track_id, det, t, p):
-        self.id = track_id
+    def __init__(self, det, t, p):
+        self.id = None                  # given by the Tracker when the track is first shown
         std = p.position_std.get(det.source, 0.5)
         speed_std = p.init_speed_std.get(det.class_id, 3.0)
         self.x = np.array([det.box[0], det.box[1], 0.0, 0.0])
@@ -92,7 +103,7 @@ class Track:
         self.t = self.t_update = self.t_start = t
         self.hits, self.misses, self.class_changes = 1, 0, 0
         self.confirmed = p.min_hits <= 1
-        self.counted = False            # counted in Tracker.stats['confirmed']
+        self.hidden = False             # confirmed, but not seen for more than max_coast
         self.trail = deque([(self.x[0], self.x[1])], maxlen=p.trail_length)
         if det.radial is not None:
             self._update_radial(det, p)
@@ -114,7 +125,11 @@ class Track:
     def distance(self, det, p):
         """Squared Mahalanobis distance of a detection's centre to the predicted track."""
         y = det.box[:2] - self.x[:2]
-        S = self.P[:2, :2] + np.eye(2) * p.position_std.get(det.source, 0.5) ** 2
+        P = self.P[:2, :2]
+        largest = float(np.linalg.eigvalsh(P)[-1])
+        if p.gate_max_std > 0.0 and largest > p.gate_max_std ** 2:
+            P = P * (p.gate_max_std ** 2 / largest)
+        S = P + np.eye(2) * p.position_std.get(det.source, 0.5) ** 2
         return float(y @ np.linalg.solve(S, y))
 
     def _kalman(self, H, y, R):
@@ -201,7 +216,8 @@ class Tracker:
         self.stats = Counter()
 
     def step(self, t, detections):
-        """Advance to time t with this frame's detections; return the shown tracks."""
+        """Advance to time t with this frame's detections; return the shown tracks: the
+        confirmed ones seen within the last ``max_coast``."""
         p = self.p
         for track in self.tracks:
             track.predict(t, p)
@@ -215,11 +231,21 @@ class Tracker:
             self._start(detections[j], t)
 
         self._remove(t)
-        shown = [track for track in self.tracks if track.confirmed]
-        for track in shown:
-            if not track.counted:
-                track.counted = True
+        shown = []
+        for track in self.tracks:
+            if not track.confirmed:
+                continue
+            if track.id is None:
+                track.id = self._next_id
+                self._next_id += 1
                 self.stats['confirmed'] += 1
+            if t - track.t_update > p.max_coast:
+                track.hidden = True
+                continue
+            if track.hidden:
+                track.hidden = False
+                self.stats['found again'] += 1
+            shown.append(track)
         return shown
 
     def _associate(self, detections):
@@ -249,8 +275,7 @@ class Tracker:
                     np.hypot(*(det.box[:2] - track.x[:2])) < self.p.new_track_min_distance:
                 self.stats['suppressed'] += 1
                 return
-        self.tracks.append(Track(self._next_id, det, t, self.p))
-        self._next_id += 1
+        self.tracks.append(Track(det, t, self.p))
         self.stats['started'] += 1
 
     def _remove(self, t):
@@ -259,12 +284,12 @@ class Tracker:
         for track in self.tracks:
             if not track.confirmed and track.misses > p.tentative_max_misses:
                 self.stats['dropped tentative'] += 1
-            elif track.confirmed and t - track.t_update > p.max_coast:
+            elif track.confirmed and t - track.t_update > max(p.keep_time, p.max_coast):
                 self.stats['ended'] += 1
                 self.stats['class changes'] += track.class_changes
             else:
                 keep.append(track)
-        # Two shown tracks on the same spot: keep the one seen more often.
+        # Two confirmed tracks on the same spot: keep the one seen more often.
         keep.sort(key=lambda track: -track.hits)
         self.tracks = []
         for track in keep:

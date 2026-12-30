@@ -119,9 +119,11 @@ All in `config/tracking.yaml`.
 | `tracker.accel_std.{car,cyclist,person}` | `2.0`, `1.5`, `1.0` | [m/s^2] process noise per class |
 | `tracker.init_speed_std.{car,cyclist,person}` | `5.0`, `4.0`, `2.0` | [m/s] speed uncertainty of a new track |
 | `tracker.gate` | `9.21` | Mahalanobis^2 gate (chi^2, 2 dof, 99 %) |
-| `tracker.min_hits` | `2` | matches before a track is shown |
+| `tracker.gate_max_std` | `1.0` | [m] cap of a track's position uncertainty for matching (`0` = none) |
+| `tracker.min_hits` | `3` | matches before a track is shown and gets its ID |
 | `tracker.tentative_max_misses` | `1` | misses before a not yet shown track is dropped |
-| `tracker.max_coast` | `0.5` | [s] a shown track is kept this long without a match |
+| `tracker.max_coast` | `0.5` | [s] a shown track is still shown this long without a match |
+| `tracker.keep_time` | `3.0` | [s] then kept hidden this long, to get its old ID back when seen again |
 | `tracker.new_track_min_distance` | `1.0` | [m] a box this close to a track starts no new one |
 | `tracker.merge_distance` | `0.5` | [m] two shown tracks this close are merged |
 | `tracker.vote_half_life` | `1.0` | [s] class votes halve in this time |
@@ -150,6 +152,25 @@ these are checks that need none.
   PointPillars reports in 2 or more frames in a row. `min_hits: 3` or a minimum score would
   hide more of them, at the cost of showing real objects later.
 
+**Fewer IDs** (later run, `/ego/odom`, replayed offline on the same recorded fused
+detections). Standing people and far cars are detected in only 40 - 60 % of the frames, so
+with `max_coast: 0.5` each gap ended the track and the next detection got a new ID: one spot
+got 7 IDs in 24 s. Now a track is hidden after `max_coast` but kept for `keep_time` and gets
+its ID back; the cap `gate_max_std` stops a long-unseen track from taking another object's
+detection (without it, tracks were found again up to 26 m from where they were expected);
+`min_hits: 3` hides two-frame flicker; IDs are only given to shown tracks:
+
+| | before | now |
+|---|---|---|
+| IDs shown in 39 s | 66 (numbers up to 189) | 27 (1 - 27) |
+| new ID for an object just lost (same place, within 3 s) | 24 | 1 |
+| shown for less than 1 s | 41 | 7 |
+| tracks shown per frame | 5.4 | 5.0 |
+| found again more than 2 m from the prediction | - | 0 (max 1.7 m) |
+
+Left: two cyclist tracks on one standing object (13.5, 4.8) for 4 s; a larger
+`merge_distance` did not help.
+
 Ego motion, compared with the vehicle's heading from lidar scan matching (2D ICP of scans 1 s
 apart, which says the vehicle turns +8 and -6 degrees and ends up pointing the way it started):
 
@@ -171,8 +192,10 @@ python3 -m pytest ws/src/tracking/test
 ```
 
 `test_tracker.py`: velocity of a
-moving object, a one-frame false positive is never shown, a 0.3 s gap keeps the ID, tracks end
-after `max_coast`, two objects keep their IDs, a flickering cyclist stays a cyclist, a clear
+moving object, a one-frame false positive is never shown, a 0.3 s gap keeps the ID, tracks are
+hidden after `max_coast`, a track lost for 1.5 s gets its ID back and one lost longer than
+`keep_time` does not, a long-lost track does not take a detection 4 m away, candidates never
+shown use no ID, two objects keep their IDs, a flickering cyclist stays a cyclist, a clear
 class change is followed, car and person are never matched, a duplicate box starts no track,
 the radar gives the velocity at once, heading flips are ignored, a moving track's heading
 follows its velocity.

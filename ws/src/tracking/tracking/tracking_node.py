@@ -69,10 +69,12 @@ class TrackingNode(Node):
             init_speed_std={k: p(f'tracker.init_speed_std.{k}', v)
                             for k, v in defaults.init_speed_std.items()},
             gate=p('tracker.gate', defaults.gate),
+            gate_max_std=p('tracker.gate_max_std', defaults.gate_max_std),
             min_hits=p('tracker.min_hits', defaults.min_hits),
             tentative_max_misses=p('tracker.tentative_max_misses',
                                    defaults.tentative_max_misses),
             max_coast=p('tracker.max_coast', defaults.max_coast),
+            keep_time=p('tracker.keep_time', defaults.keep_time),
             new_track_min_distance=p('tracker.new_track_min_distance',
                                      defaults.new_track_min_distance),
             merge_distance=p('tracker.merge_distance', defaults.merge_distance),

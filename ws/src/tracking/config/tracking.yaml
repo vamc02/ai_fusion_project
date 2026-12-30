@@ -43,9 +43,15 @@ tracking:
         cyclist: 4.0
         person: 2.0
       gate: 9.21                      # Mahalanobis^2 match gate (chi^2, 2 dof, 99 %)
-      min_hits: 2                     # matches before a track is shown
+      # [m] cap of a track's position uncertainty for matching: a track unseen for a while
+      # cannot take a detection of another object metres away (0 = no cap)
+      gate_max_std: 1.0
+      min_hits: 3                     # matches before a track is shown (and gets its ID)
       tentative_max_misses: 1         # a not yet shown track is dropped after this many misses
-      max_coast: 0.5                  # [s] a shown track is kept this long without a match
+      max_coast: 0.5                  # [s] a shown track is still shown this long without a match
+      # [s] then kept hidden this long: seen again, it gets its old ID back (objects detected
+      # in only half the frames, e.g. standing people or far cars, kept getting new IDs)
+      keep_time: 3.0
       new_track_min_distance: 1.0     # [m] a box this close to a track starts no new track
       merge_distance: 0.5             # [m] two shown tracks this close are merged
       vote_half_life: 1.0             # [s] class votes halve in this time
