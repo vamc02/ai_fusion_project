@@ -115,4 +115,9 @@ RUN python3 -m pip install --no-cache-dir "onnxslim==0.1.101" "onnxruntime==1.23
 # lands after rclcpp's -std=c++17 and the build fails; 3.22 orders them as on amd64.
 RUN python3 -m pip uninstall -y cmake && cmake --version | head -1
 
+# numpy's OpenBLAS starts one thread per core, and they spin after every call. With small
+# matrices at 6-20 Hz (4x4 poses, Kalman filters) that wasted ~1.5 cores on the Jetson
+# (fast_lio_adapter 127% -> 8%, tracking 86% -> 28%) at the same output rates.
+ENV OPENBLAS_NUM_THREADS=1
+
 CMD ["/bin/bash"]

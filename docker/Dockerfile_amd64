@@ -183,3 +183,8 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 # CenterPoint's 2D backbone (and box_utils) use np.int / np.bool, which numpy 1.24+ removed.
 RUN sed -i "s/astype(np\.int)/astype(int)/" /opt/OpenPCDet/pcdet/models/backbones_2d/base_bev_backbone.py \
     && sed -i "s/dtype=np\.bool)/dtype=bool)/" /opt/OpenPCDet/pcdet/utils/box_utils.py
+
+# numpy's OpenBLAS starts one thread per core, and they spin after every call. With small
+# matrices at 6-20 Hz (4x4 poses, Kalman filters) that wasted ~1.5 cores on the Jetson
+# (fast_lio_adapter 127% -> 8%, tracking 86% -> 28%) at the same output rates.
+ENV OPENBLAS_NUM_THREADS=1
