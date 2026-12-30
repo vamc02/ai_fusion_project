@@ -63,6 +63,7 @@ Set in `config/pointpillars.yaml`:
 
 | Parameter | Default | Meaning |
 |---|---|---|
+| `input_reliable` | `true` | Reliable subscription, depth 1: no clouds lost in transport (best effort lost 16 % of the scans on studentProject4). Only connects to a reliable publisher such as `ros2 bag play`; set `false` for a best-effort publisher (a live driver) |
 | `z_offset` | `-0.15` | Added to z before inference and removed from the boxes, to match KITTI's ground height |
 | `intensity_scale` | `1300.0` | Raw intensity is divided by this and clipped to 0-1 |
 | `score_threshold.car`, `.person`, `.cyclist` | `0.3`, `0.2`, `0.3` | Minimum score to publish; chosen by eye, as the bags have no labels |

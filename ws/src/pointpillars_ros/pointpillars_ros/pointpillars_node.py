@@ -63,9 +63,11 @@ class PointPillarsNode(Node):
         self._det_pub = self.create_publisher(Detection3DArray, detections_topic, 10)
         self._marker_pub = self.create_publisher(MarkerArray, markers_topic, 10)
         # Depth 1 so a slow GPU skips stale clouds instead of falling further behind.
-        # Best effort matches both reliable and best-effort publishers.
+        # Best effort matches both reliable and best-effort publishers; reliable only reliable
+        # ones, but loses no clouds in transport.
         qos = QoSProfile(history=HistoryPolicy.KEEP_LAST, depth=1,
-                         reliability=ReliabilityPolicy.BEST_EFFORT)
+                         reliability=ReliabilityPolicy.RELIABLE if p('input_reliable', True)
+                         else ReliabilityPolicy.BEST_EFFORT)
         self.create_subscription(PointCloud2, input_topic, self._on_cloud, qos)
 
         self._frames = 0

@@ -2,6 +2,9 @@ lidar_preprocessing:
   ros__parameters:
     input_topic: /velodyne/points_raw
     output_topic: /processed/lidar
+    # false = best effort (connects to any publisher); true = reliable (no clouds lost in
+    # transport, but only connects to reliable publishers, e.g. ros2 bag play)
+    input_reliable: true
     log_period: 1.0                  # [s] how often to log rate, point counts and time
 
     # [s] added to the header stamp. The lidar's clock counts from sensor start-up, while the

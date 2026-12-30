@@ -31,6 +31,7 @@ Set in `config/lidar_preprocessing.yaml`:
 | Parameter | Default | Meaning |
 |---|---|---|
 | `input_topic`, `output_topic` | `/velodyne/points_raw`, `/processed/lidar` | |
+| `input_reliable` | `true` | Reliable subscription, depth 1: no clouds lost in transport (best effort lost 16 % of the scans on studentProject4). Only connects to a reliable publisher such as `ros2 bag play`; set `false` for a best-effort publisher (a live driver) |
 | `fields.*` | `x y z intensity ring` | Input field names |
 | `downsample.method` | `voxel` | `none`, `voxel` (mean of the points in each cube) or `ring` (keep every Nth beam) |
 | `downsample.voxel_size` | `0.2` | Cube size in metres for `voxel` |

@@ -79,6 +79,7 @@ Set in `config/centerpoint.yaml`:
 
 | Parameter | Default | Meaning |
 |---|---|---|
+| `input_reliable` | `true` | Reliable subscription, depth 1: no clouds lost in transport (best effort lost 16 % of the scans on studentProject4). Only connects to a reliable publisher such as `ros2 bag play`; set `false` for a best-effort publisher (a live driver) |
 | `rotate_z_deg` | `90.0` | Turn about z before inference, undone on the boxes: sensor x-forward → nuScenes y-forward |
 | `z_offset` | `-0.24` | Added to z before inference and removed from the boxes, to match nuScenes' ground height |
 | `intensity_scale` | `6000.0` | Raw intensity that becomes 255; larger values are clipped |

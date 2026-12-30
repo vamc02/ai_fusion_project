@@ -43,6 +43,7 @@ class LidarPreprocessor(Node):
         self._voxel_size = p('downsample.voxel_size', 0.2)
         self._ring_step = p('downsample.ring_step', 4)
         self._log_period = p('log_period', 1.0)
+        reliable = p('input_reliable', True)
         self._stamp_offset = Duration(nanoseconds=round(p('stamp_offset', 0.0) * 1e9))
         if self._method not in pl.DOWNSAMPLE_METHODS:
             raise ValueError(f'downsample.method must be one of {pl.DOWNSAMPLE_METHODS}')
@@ -50,9 +51,12 @@ class LidarPreprocessor(Node):
             raise ValueError('downsample.voxel_size must be > 0 and ring_step >= 1')
 
         self._pub = self.create_publisher(PointCloud2, output_topic, 5)
-        # Best effort matches reliable and best-effort publishers; depth 1 drops stale clouds.
+        # Depth 1 drops stale clouds. Best effort connects to reliable and best-effort
+        # publishers; reliable only to reliable ones (ros2 bag play), but loses no clouds in
+        # transport.
         qos = QoSProfile(history=HistoryPolicy.KEEP_LAST, depth=1,
-                         reliability=ReliabilityPolicy.BEST_EFFORT)
+                         reliability=ReliabilityPolicy.RELIABLE if reliable
+                         else ReliabilityPolicy.BEST_EFFORT)
         self.create_subscription(PointCloud2, input_topic, self._on_cloud, qos)
         self.create_timer(self._log_period, self._report)
 

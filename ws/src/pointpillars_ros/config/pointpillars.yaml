@@ -1,6 +1,7 @@
 pointpillars:
   ros__parameters:
     input_topic: /processed/lidar       # from lidar_preprocessing
+    input_reliable: true                # false = best effort (see lidar_preprocessing.yaml)
     detections_topic: /pointpillars/detections
     markers_topic: /pointpillars/markers
 
