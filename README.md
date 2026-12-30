@@ -159,6 +159,15 @@ Each package's README has its parameters and outputs.
 
 - The scripts pick `ai_fusion:jetson` on ARM and `ai_fusion:amd64` elsewhere; set `IMAGE` to
   override. If the bags are not in `~/rosbags`, set `BAGS=/path/to/rosbags`.
+- `yolo.yaml` points to the TensorRT engine `ws/models/yolo11m.engine`, which git does not
+  keep and which only runs on the TensorRT it was built with (8.6.2.3, JetPack 6.0). Build it once
+  on the Jetson (about 33 min), with the same size as `imgsz`:
+  `scripts/run_container.sh bash -c 'cd /ws/models && yolo export model=yolo11m.pt format=engine quantize=16 imgsz=1216,1920 device=0'`.
+  On an amd64 PC, set `model_path: /ws/models/yolo11m.pt` (downloaded on the first run) or
+  build an engine there.
+- YOLO subscribes to the camera reliably (`input_reliable: true`): best effort lost more than half
+  of the 6.9 MB images on the Jetson. A camera driver that publishes best effort never connects;
+  check with `ros2 topic info -v <topic>` and set it back to false for such a driver.
 - Build as your own user (the scripts do), or `ws/install` ends up owned by root.
 - A container that has been running across laptop sleeps can lose the GPU
   (`nvidia-smi` says "Failed to initialize NVML"). Start a new container.

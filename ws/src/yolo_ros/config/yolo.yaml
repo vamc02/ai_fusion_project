@@ -5,7 +5,7 @@ yolo:
     # a sensor_msgs/CompressedImage.
     input_topic: /blackfly_s/cam0/image_rectified
     input_compressed: false
-    input_reliable: false       # false = best effort (connects to any publisher); see yolo_node.py
+    input_reliable: true        # false = best effort (connects to any publisher); see yolo_node.py
     queue_depth: 1              # images kept while YOLO is busy; 1 = always the newest frame (see README)
     detections_topic: /yolo/detections
     image_topic: /yolo/image
@@ -13,7 +13,7 @@ yolo:
 
     # .pt weights are downloaded to this path on the first run if missing. For TensorRT, export
     # the .engine on the machine that runs the node (see README) and point model_path to it.
-    model_path: /ws/models/yolo11m.pt
+    model_path: /ws/models/yolo11m.engine
     device: ''                  # '' = first GPU if available, else CPU; or 'cpu', '0'
     half: true                  # FP16 on an NVIDIA GPU: 2.3x faster at 1920, confidences shift ~0.01; ignored on CPU
     conf: 0.6                   # all 80 COCO classes are kept
