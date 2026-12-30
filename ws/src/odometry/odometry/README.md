@@ -35,8 +35,10 @@ ros2 launch odometry fast_lio.launch.py                     # or one at a time (
 pipeline: it is kept for comparison and is off unless `kiss_icp:=true`. Needs the bag playing `/velodyne/points_raw`,
 `/velodyne/imu` and `/tf_static`, and radar_preprocessing running for `/radar/ego_velocity`.
 Stop with Ctrl+C: each node prints a summary (distance driven, end pose, scans not used).
-When the bag restarts, restart FAST-LIO (it keeps its map); the other nodes and the adapter
-reset themselves when the stamps jump back.
+The bag can be played again without restarting anything: when the stamps jump back by more
+than 1 s, the nodes start over (and print the summary of the run before). FAST-LIO stops
+itself (it would keep its map and state) and the launch file starts it again; that takes about
+2 s, during which `/ego/odom` waits for it.
 
 `stamp_offset` moves the lidar and IMU stamps onto the radar's clock (Unix time), as
 lidar_preprocessing's: `1775644925.355` for studentProject and studentProject1 (the default),

@@ -41,8 +41,11 @@ def generate_launch_description():
         offset = LaunchConfiguration('stamp_offset').perform(context)
         if offset:
             adapter.append({'stamp_offset': float(offset)})
+        # respawn: FAST-LIO stops itself when the bag restarts (stamps jump back), to start
+        # again with a new map
         return [Node(package='fast_lio', executable='fastlio_mapping', name='fast_lio',
-                     output='screen', parameters=common, remappings=REMAPPINGS),
+                     output='screen', parameters=common, remappings=REMAPPINGS,
+                     respawn=True, respawn_delay=0.5),
                 Node(package='odometry', executable='fast_lio_adapter', name='fast_lio_adapter',
                      output='screen', parameters=adapter)]
 

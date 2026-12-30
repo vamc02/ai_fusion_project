@@ -25,6 +25,7 @@ from tracking.tracker import Detection, Params, Tracker, wrap
 
 EGO_SOURCES = ('radar_imu', 'twist', 'odometry', 'none')
 REJECTED_VARIANCE = 1e3                     # odometry twist: larger = not used
+JUMP_BACK = 1.0                             # [s] an input stamp this much older = bag restarted
 COLORS = {'car': (0.2, 0.5, 1.0), 'person': (1.0, 0.6, 0.1), 'cyclist': (0.1, 0.9, 0.9)}
 MIN_ARROW_SPEED = 0.3                       # [m/s] slower tracks get no arrow
 
@@ -53,15 +54,17 @@ class TrackingNode(Node):
             raise ValueError(f'ego.source must be one of {EGO_SOURCES}')
         delay = p('ego.delay', 0.12)
         odometry_delay = p('ego.odometry_delay', 0.0)
-        self._ego = EgoMotion(delay=odometry_delay if source == 'odometry' else delay,
+        self._ego_args = dict(delay=odometry_delay if source == 'odometry' else delay,
                               stationary_speed=p('ego.stationary_speed', 0.05),
                               bias_time_constant=p('ego.bias_time_constant', 60.0),
                               gyro_bias=p('ego.gyro_bias', 0.0),
                               estimate_bias=source == 'radar_imu')
+        self._ego = EgoMotion(**self._ego_args)
         self._source = source
+        self._last_stamp = {}                     # input -> newest stamp (bag restart check)
 
         defaults = Params()
-        self._tracker = Tracker(Params(
+        self._params = Params(
             position_std={k: p(f'tracker.position_std.{k}', v)
                           for k, v in defaults.position_std.items()},
             radial_std=p('tracker.radial_std', defaults.radial_std),
@@ -82,12 +85,14 @@ class TrackingNode(Node):
             switch_ratio=p('tracker.switch_ratio', defaults.switch_ratio),
             smoothing=p('tracker.smoothing', defaults.smoothing),
             heading_min_speed=p('tracker.heading_min_speed', defaults.heading_min_speed),
-            trail_length=p('tracker.trail_length', defaults.trail_length)))
+            trail_length=p('tracker.trail_length', defaults.trail_length))
+        self._tracker = Tracker(self._params)
 
         self._tf_buffer = Buffer()
         self._tf_listener = TransformListener(self._tf_buffer, self)
         self._tf_pub = TransformBroadcaster(self) if self._publish_tf else None
         self._radar_xy = None                     # radar position (x, y) in the lidar frame
+        self._radar_rotation = None               # 2x2 rotation radar -> lidar
         self._mount_known = False
 
         self._track_pub = self.create_publisher(Detection3DArray, tracks_topic, 10)
@@ -110,27 +115,54 @@ class TrackingNode(Node):
         self.get_logger().info(f'{detections_topic} -> {tracks_topic}, {markers_topic} | '
                                f'ego source: {source} | world frame: {self._world_frame}')
 
+    # ------------------------------------------------------------------ bag restarts
+    def _stamp(self, msg, name):
+        """The message's stamp [s]; if it is more than JUMP_BACK older than the newest one of
+        this input, the bag was restarted (or looped): start over with no tracks and the ego
+        pose at the origin. Each input has its own clock check (the IMU is not on Unix time on
+        all bags)."""
+        t = stamp_s(msg)
+        last = self._last_stamp.get(name)
+        if last is not None and t < last - JUMP_BACK:
+            self.get_logger().warn(f'{name} stamp jumped back {last - t:.1f} s (bag restarted?): '
+                                   f'tracks and ego motion reset. The run before:')
+            self.log_summary()
+            self._reset()
+            last = None
+        self._last_stamp[name] = t if last is None else max(last, t)
+        return t
+
+    def _reset(self):
+        self._tracker = Tracker(self._params)
+        self._ego = EgoMotion(**self._ego_args)
+        if self._source == 'radar_imu' and self._radar_rotation is not None:
+            self._ego.set_mount(self._radar_rotation, self._radar_xy)
+        self._last_stamp = {}
+        self._frames = self._shown = 0
+        self._no_ego = False
+
     # ------------------------------------------------------------------ ego motion
     def _on_radar_ego(self, msg):
-        self._ego.add_velocity(stamp_s(msg), msg.twist.linear.x, msg.twist.linear.y)
+        t = self._stamp(msg, 'radar ego velocity')
+        self._ego.add_velocity(t, msg.twist.linear.x, msg.twist.linear.y)
 
     def _on_imu(self, msg):
-        self._ego.add_yaw_rate(stamp_s(msg), msg.angular_velocity.z)
+        self._ego.add_yaw_rate(self._stamp(msg, 'IMU'), msg.angular_velocity.z)
 
     def _on_odometry(self, msg):
         # Twist of the lidar origin in the lidar frame (no mounting to remove), from the odometry
         # package; a twist the odometry does not trust carries a huge variance and is skipped
         # (the last one is held).
+        t = self._stamp(msg, 'odometry')
         cov = msg.twist.covariance
         if cov[0] > REJECTED_VARIANCE or cov[35] > REJECTED_VARIANCE:
             return
-        t = stamp_s(msg)
         tw = msg.twist.twist
         self._ego.add_velocity(t, tw.linear.x, tw.linear.y)
         self._ego.add_yaw_rate(t - self._ego.delay, tw.angular.z)
 
     def _on_twist(self, msg):
-        t = stamp_s(msg)
+        t = self._stamp(msg, 'twist')
         self._ego.add_velocity(t, msg.twist.linear.x, msg.twist.linear.y)
         self._ego.add_yaw_rate(t - self._ego.delay, msg.twist.angular.z)
 
@@ -148,15 +180,16 @@ class TrackingNode(Node):
         q, t = tf.rotation, tf.translation
         rotation = Rotation.from_quat([q.x, q.y, q.z, q.w]).as_matrix()[:2, :2]
         self._radar_xy = np.array([t.x, t.y])
+        self._radar_rotation = rotation
         if self._source == 'radar_imu':
             self._ego.set_mount(rotation, self._radar_xy)
         self._mount_known = True
 
     # ------------------------------------------------------------------ tracking
     def _on_detections(self, msg):
+        t = self._stamp(msg, 'detections')
         lidar_frame = msg.header.frame_id
         self._look_up_radar(lidar_frame)
-        t = stamp_s(msg)
         pose = self._ego.pose_at(t)
         if self._source in ('radar_imu', 'odometry') and not self._ego.has_velocity \
                 and not self._no_ego:

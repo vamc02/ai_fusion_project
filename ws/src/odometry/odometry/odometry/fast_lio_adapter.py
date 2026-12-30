@@ -88,8 +88,9 @@ class FastLioAdapter(Node):
         t = Time.from_msg(msg.header.stamp).nanoseconds * 1e-9 + self._stamp_offset
         T = pose_matrix(msg.pose.pose)
         if self._previous is not None and t <= self._previous[0]:
-            self.get_logger().warn('FAST-LIO stamp went back: adapter reset (restart FAST-LIO '
-                                   'too when the bag restarts)')
+            self.get_logger().warn('FAST-LIO stamp went back: adapter reset (bag restarted? '
+                                   'FAST-LIO restarts itself)')
+            self.log_summary()
             self._reset()
         linear, angular, reason = np.zeros(3), np.zeros(3), 'first pose'
         if self._previous is not None:

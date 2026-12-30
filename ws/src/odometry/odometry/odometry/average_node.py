@@ -68,9 +68,12 @@ class AverageNode(Node):
         t = self._time(msg, self._primary_delay)
         if self._last_primary is not None and t < self._last_primary - 1.0:
             self.get_logger().warn('Stamp went back: average reset (bag restarted?)')
+            self.log_summary()
             self._average.reset()
+            self._average.skipped = 0
             self._pose.reset()
             self._path = Path()
+            self._count = 0
         self._last_primary = t
         self._average.add_primary(t, *twist_of(msg))
         self._publish_ready()

@@ -143,6 +143,20 @@ geometry_msgs::msg::PoseStamped msg_body_pose;
 shared_ptr<Preprocess> p_pre(new Preprocess());
 shared_ptr<ImuProcess> p_imu(new ImuProcess());
 
+// ai_fusion_project: a stamp this much older than the last one means the bag was restarted.
+// FAST-LIO would keep its map, pose and filter state from the run before, so it stops and the
+// launch file (odometry/launch/fast_lio.launch.py, respawn) starts it again.
+const double LOOP_BACK_RESTART = 1.0;
+void restart_on_loop_back(double jump)
+{
+    if (jump > LOOP_BACK_RESTART && rclcpp::ok())
+    {
+        std::cerr << "time jumped back " << jump << " s (bag restarted?): stopping, to be "
+                  << "restarted with a new map" << std::endl;
+        rclcpp::shutdown();
+    }
+}
+
 void SigHandle(int sig)
 {
     flg_exit = true;
@@ -290,6 +304,7 @@ void standard_pcl_cbk(const sensor_msgs::msg::PointCloud2::UniquePtr msg)
     {
         std::cerr << "lidar loop back, clear buffer" << std::endl;
         lidar_buffer.clear();
+        restart_on_loop_back(last_timestamp_lidar - cur_time);
     }
     if (is_first_lidar)
     {
@@ -318,6 +333,7 @@ void livox_pcl_cbk(const livox_ros_driver2::msg::CustomMsg::UniquePtr msg)
     {
         std::cerr << "lidar loop back, clear buffer" << std::endl;
         lidar_buffer.clear();
+        restart_on_loop_back(last_timestamp_lidar - cur_time);
     }
     if(is_first_lidar)
     {
@@ -369,6 +385,7 @@ void imu_cbk(const sensor_msgs::msg::Imu::UniquePtr msg_in)
     {
         std::cerr << "lidar loop back, clear buffer" << std::endl;
         imu_buffer.clear();
+        restart_on_loop_back(last_timestamp_imu - timestamp);
     }
 
     last_timestamp_imu = timestamp;

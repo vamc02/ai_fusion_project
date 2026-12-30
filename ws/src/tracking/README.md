@@ -202,6 +202,9 @@ follows its velocity.
 
 ## Limits and next steps
 
+- Playing the bag again needs no restart: when an input's stamps jump back by more than 1 s,
+  the tracker drops its tracks and starts the ego motion at the origin again (and prints the
+  summary of the run before). Each input is checked against its own last stamp.
 - No ground truth: the results below are counts that can be checked without labels. Labelling
   one bag (e.g. every 5th frame of studentProject4) would allow MOTA, IDF1 and HOTA.
 - Constant velocity only; a turning model (CTRV) or IMM if turning objects are tracked badly.
